@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
   BookOpen,
   ChevronLeft,
@@ -21,13 +21,14 @@ import {
   fetchBooks,
   fetchChapter,
 } from "@/lib/bible";
+import { DEFAULT_COMMENTARY, fetchCommentaries, fetchCommentaryNotes } from "@/lib/studyBible";
 
 export const Route = createFileRoute("/_authed/bible")({
   validateSearch: (search) => ({
     book: typeof search.book === "string" ? search.book : undefined,
     chapter: search.chapter ? Number(search.chapter) : undefined,
   }),
-  head: () => ({ meta: [{ title: "Bible — Rise-Up Bible Church" }] }),
+  head: () => ({ meta: [{ title: "Study Bible — Rise-Up Bible Church" }] }),
   component: BiblePage,
 });
 
@@ -59,6 +60,13 @@ function BiblePage() {
   const [speaking, setSpeaking] = useState(false);
   const [speakingVerse, setSpeakingVerse] = useState(null);
 
+  const [commentaries, setCommentaries] = useState([]);
+  const [commentaryId, setCommentaryId] = useState(DEFAULT_COMMENTARY);
+  const [showNotes, setShowNotes] = useState(true);
+  const [notes, setNotes] = useState({});
+  const [notesMissing, setNotesMissing] = useState(false);
+  const [notesState, setNotesState] = useState("loading");
+
   const highlights = useList("BibleHighlight", {}, { sort: "-created_date" });
   const chapterHighlights = highlights.items.filter(
     (h) => h.book === book && Number(h.chapter) === Number(chapter),
@@ -74,6 +82,17 @@ function BiblePage() {
       alive = false;
     };
   }, [reloadKey]);
+
+  // The commentaries the Free Use Bible API offers.
+  useEffect(() => {
+    let alive = true;
+    fetchCommentaries()
+      .then((list) => alive && setCommentaries(list))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // The chapter itself, straight from the Free Use Bible API.
   useEffect(() => {
@@ -96,6 +115,29 @@ function BiblePage() {
       alive = false;
     };
   }, [book, chapter, reloadKey]);
+
+  // The chosen commentary for the same chapter.
+  useEffect(() => {
+    let alive = true;
+    setNotesState("loading");
+    setNotes({});
+    setNotesMissing(false);
+    fetchCommentaryNotes(commentaryId, book, chapter)
+      .then((result) => {
+        if (!alive) return;
+        setNotes(result.notes);
+        setNotesMissing(result.missing);
+        setNotesState("ready");
+      })
+      .catch(() => {
+        if (!alive) return;
+        setNotes({});
+        setNotesState("error");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [commentaryId, book, chapter]);
 
   // Remember the last chapter read.
   useEffect(() => {
@@ -227,6 +269,10 @@ function BiblePage() {
         ? { book: books[bookIndex + 1].id, chapter: 1 }
         : null;
 
+  const commentaryName =
+    commentaries.find((c) => c.id === commentaryId)?.name || "Commentary";
+  const noteCount = useMemo(() => Object.keys(notes).length, [notes]);
+
   const chapterPicker = (wrap) => (
     <div
       className={
@@ -291,7 +337,7 @@ function BiblePage() {
           <div className="mb-3 flex items-end gap-2">
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-mu">
-                {TRANSLATION_NAME}
+                Study Bible · {TRANSLATION_NAME}
               </p>
               <h1 className="gold-title h-display truncate text-[38px] leading-none lg:text-[46px]">
                 {bookName(books, book)} {chapter}
@@ -354,12 +400,37 @@ function BiblePage() {
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
-            <Link
-              to="/library/study-bible"
-              className="ml-auto flex-none rounded-full border border-[var(--line)] px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--brand)] no-underline"
+          </div>
+
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <label className="sr-only" htmlFor="bible-commentary">
+              Commentary
+            </label>
+            <select
+              id="bible-commentary"
+              value={commentaryId}
+              onChange={(e) => setCommentaryId(e.target.value)}
+              className="ph-input min-w-0 flex-1 py-2.5 text-[12px]"
             >
-              Study Bible
-            </Link>
+              {commentaries.length ? (
+                commentaries.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))
+              ) : (
+                <option value={commentaryId}>Loading commentaries…</option>
+              )}
+            </select>
+            <button
+              type="button"
+              onClick={() => setShowNotes((on) => !on)}
+              aria-pressed={showNotes}
+              className="chip flex-none"
+              data-on={showNotes}
+            >
+              {showNotes ? "Commentary on" : "Commentary off"}
+            </button>
           </div>
 
           <div className="lg:hidden">{chapterPicker(false)}</div>
@@ -387,31 +458,57 @@ function BiblePage() {
               verses.map((v) => {
                 const isHighlighted = chapterHighlights.some((h) => Number(h.verse) === v.n);
                 return (
-                  <p
-                    key={v.n}
-                    className="mb-2 cursor-pointer rounded-[8px] px-1.5 py-0.5 leading-[1.7] transition-colors"
-                    style={{
-                      background: isHighlighted
-                        ? "rgba(224,173,85,0.38)"
-                        : speakingVerse === v.n
-                          ? "rgba(168,112,29,0.18)"
-                          : "transparent",
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggleHighlight(v.n)}
-                      className="mr-2 align-top text-[10px] font-bold text-gold"
-                      aria-label={`${isHighlighted ? "Remove highlight from" : "Highlight"} ${bookName(books, book)} ${chapter} verse ${v.n}`}
-                      aria-pressed={isHighlighted}
+                  <div key={v.n} className="mb-2">
+                    <p
+                      className="cursor-pointer rounded-[8px] px-1.5 py-0.5 leading-[1.7] transition-colors"
+                      style={{
+                        background: isHighlighted
+                          ? "rgba(224,173,85,0.38)"
+                          : speakingVerse === v.n
+                            ? "rgba(168,112,29,0.18)"
+                            : "transparent",
+                      }}
                     >
-                      {v.n}
-                    </button>
-                    {v.text}
-                  </p>
+                      <button
+                        type="button"
+                        onClick={() => toggleHighlight(v.n)}
+                        className="mr-2 align-top text-[10px] font-bold text-gold"
+                        aria-label={`${isHighlighted ? "Remove highlight from" : "Highlight"} ${bookName(books, book)} ${chapter} verse ${v.n}`}
+                        aria-pressed={isHighlighted}
+                      >
+                        {v.n}
+                      </button>
+                      {v.text}
+                    </p>
+                    {showNotes && notes[v.n] ? (
+                      <div className="mt-1 ml-1.5 rounded-r-[10px] border-l-2 border-[var(--brand)] bg-[rgba(255,102,0,0.06)] px-3 py-2">
+                        <p className="mb-1 text-[8.5px] font-semibold uppercase tracking-[0.16em] text-[#a8500a]">
+                          {commentaryName}
+                        </p>
+                        <p className="text-[12.5px] leading-[1.7] text-[#4a4038]">{notes[v.n]}</p>
+                      </div>
+                    ) : null}
+                  </div>
                 );
               })
             )}
+
+            {chapterState === "ready" && showNotes ? (
+              notesState === "loading" ? (
+                <p className="mt-4 text-[10.5px] uppercase tracking-[0.16em] text-[#8a755a]">
+                  Loading the commentary…
+                </p>
+              ) : notesMissing || !noteCount ? (
+                <p className="mt-4 rounded-[12px] border border-dashed border-[rgba(28,25,23,0.16)] px-3 py-2.5 text-[12px] text-[#6f6357]">
+                  {commentaryName} has no notes on {bookName(books, book)}. Choose another
+                  commentary above.
+                </p>
+              ) : (
+                <p className="mt-4 text-[10.5px] uppercase tracking-[0.16em] text-[#8a755a]">
+                  {noteCount} {noteCount === 1 ? "note" : "notes"} on this chapter
+                </p>
+              )
+            ) : null}
           </div>
         </div>
 

@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import {
   BookOpen,
-  BookOpenCheck,
   ChevronLeft,
   ChevronRight,
   Library,
@@ -269,7 +268,7 @@ function LibraryPage() {
       <PageTitle
         eyebrow="Members portal"
         title="Library"
-        subtitle="Church resources, Christian classics and the Study Bible"
+        subtitle="Church resources and Christian classics"
       />
 
       <ContinueReadingBanner />
@@ -295,13 +294,6 @@ function LibraryPage() {
             <span className="truncate">{label}</span>
           </button>
         ))}
-        <Link
-          to="/library/study-bible"
-          className="flex flex-1 items-center justify-center gap-2 rounded-full px-2.5 py-2.5 text-[11px] font-semibold text-[#7c7166] no-underline transition-colors hover:text-[#1c1917]"
-        >
-          <BookOpenCheck className="h-3.5 w-3.5 flex-none" aria-hidden="true" />
-          <span className="truncate">Study Bible</span>
-        </Link>
       </div>
 
       <div className="mb-3 flex items-center gap-2.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 py-3">
