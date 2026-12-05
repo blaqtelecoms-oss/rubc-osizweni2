@@ -272,6 +272,137 @@
     }
   }
 
+  /* ---------- cinematic home hero ---------- */
+  .hero-cine {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: #0b0b0b;
+    color: var(--on-dark);
+    box-shadow: 0 42px 74px -54px rgba(11, 11, 11, 0.9);
+  }
+
+  .hero-cine-media {
+    position: absolute;
+    inset: 0;
+  }
+
+  .hero-cine-frame {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.9s ease;
+  }
+
+  .hero-cine-frame img {
+    height: 100%;
+    width: 100%;
+    object-fit: cover;
+    transform: scale(1.04);
+  }
+
+  .hero-cine-frame.is-active {
+    opacity: 1;
+  }
+
+  .hero-cine-frame.is-active img {
+    animation: heroDrift 9s ease-out both;
+  }
+
+  @keyframes heroDrift {
+    from {
+      transform: scale(1.02);
+    }
+    to {
+      transform: scale(1.09);
+    }
+  }
+
+  .hero-cine-scrim {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(
+        96deg,
+        rgba(8, 7, 6, 0.94) 0%,
+        rgba(8, 7, 6, 0.74) 46%,
+        rgba(8, 7, 6, 0.18) 74%,
+        rgba(8, 7, 6, 0.5) 100%
+      ),
+      linear-gradient(
+        180deg,
+        rgba(8, 7, 6, 0.5) 0%,
+        rgba(8, 7, 6, 0) 34%,
+        rgba(8, 7, 6, 0.82) 100%
+      );
+  }
+
+  @media (max-width: 767px) {
+    .hero-cine-scrim {
+      background: linear-gradient(
+        180deg,
+        rgba(8, 7, 6, 0.78) 0%,
+        rgba(8, 7, 6, 0.5) 38%,
+        rgba(8, 7, 6, 0.9) 100%
+      );
+    }
+  }
+
+  .hero-card-darken {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgba(8, 7, 6, 0.55) 0%,
+      rgba(8, 7, 6, 0.05) 45%,
+      rgba(8, 7, 6, 0.88) 100%
+    );
+  }
+
+  .hero-card {
+    transition:
+      transform 0.35s ease,
+      border-color 0.35s ease,
+      box-shadow 0.35s ease;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+
+  .hero-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(255, 138, 61, 0.7);
+    box-shadow: 0 22px 38px -26px rgba(0, 0, 0, 0.9);
+  }
+
+  .hero-cine-progress {
+    display: block;
+    height: 100%;
+    width: 100%;
+    transform: scaleX(0);
+    transform-origin: left center;
+    background: var(--brand-strong);
+    animation: heroProgress 8s linear both;
+  }
+
+  @keyframes heroProgress {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-cine-frame.is-active img,
+    .hero-cine-progress {
+      animation: none;
+    }
+
+    .hero-cine-progress {
+      transform: none;
+    }
+  }
+
   .ivory-sheet {
     position: relative;
     background: linear-gradient(180deg, #ffffff, #fafaf8);
