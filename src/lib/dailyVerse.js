@@ -82,7 +82,7 @@ export function verseLocation(row) {
   if (row?.book && row?.chapter) {
     return { book: row.book, chapter: Number(row.chapter), verse: Number(row.verse) || undefined };
   }
-  const match = /^(.+?)\s+(\d+):(\d+)$/.exec(String(row?.reference || "").trim());
+  const match = /^(.+?)\s+(\d+):(\d+)/.exec(String(row?.reference || "").trim());
   if (!match) return null;
   const book = BOOK_IDS[match[1].trim().toLowerCase()];
   if (!book) return null;

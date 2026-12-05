@@ -13,6 +13,7 @@ import {
   MoreHorizontal,
   NotebookPen,
   PlayCircle,
+  Sparkles,
   UserRound,
   Users,
   Video,
@@ -37,6 +38,7 @@ const MEMBER_NAV = [
 
 const ADMIN_NAV = [
   { to: "/admin", label: "Dashboard", icon: Home },
+  { to: "/admin/hero", label: "Home hero", icon: Sparkles },
   { to: "/admin/members", label: "Members", icon: Users },
   { to: "/admin/library", label: "Library", icon: Library },
   { to: "/admin/media", label: "Media", icon: Video },

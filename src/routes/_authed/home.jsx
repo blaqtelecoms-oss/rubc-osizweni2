@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Bell, BellRing, BookOpen, CalendarDays, NotebookPen } from "lucide-react";
 import { toast } from "sonner";
 import EmptyState from "@/components/shell/EmptyState";
 import SectionHead from "@/components/shell/SectionHead";
-import VerseHero from "@/components/member/VerseHero";
+import HeroSlideshow from "@/components/home/HeroSlideshow";
 import UserAvatar from "@/components/member/UserAvatar";
 import QuickActions, { SearchField } from "@/components/member/QuickActions";
 import { HomeContinueReading } from "@/components/library/ContinueReading";
@@ -40,6 +40,7 @@ function MemberHome() {
   const verses = useList("DailyVerse", { active: true }, { realtime: true });
   const library = useList("LibraryItem", { published: true }, { sort: "-created_date", realtime: true });
   const notes = useList("Note", { type: "text" }, { sort: "-updated_date", limit: 50 });
+  const heroRows = useList("HeroSlide", {}, { sort: "kind", realtime: true });
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const storedVerse = verses.items.find((v) => v.date === todayIso);
@@ -75,15 +76,104 @@ function MemberHome() {
     };
   }, [query, library.items, events.items, notes.items]);
 
-  const openVerse = () => {
-    const location = verseLocation(verse);
-    navigate({
-      to: "/bible",
-      search: location ?
-      { book: location.book, chapter: location.chapter, verse: location.verse } :
-      { book: "PSA", chapter: 119 }
-    });
-  };
+  const openVerseFor = useCallback(
+    (target) => {
+      const location = verseLocation(target);
+      navigate({
+        to: "/bible",
+        search: location ?
+        { book: location.book, chapter: location.chapter, verse: location.verse } :
+        { book: "PSA", chapter: 119 }
+      });
+    },
+    [navigate]
+  );
+
+  // The hero cycles through the office-edited slides. The verse and the
+  // gatherings stay automatic until the office overrides them.
+  const heroSlides = useMemo(() => {
+    const byKind = new Map(heroRows.items.map((row) => [row.kind, row]));
+    const slides = [];
+
+    const verseRow = byKind.get("verse");
+    if (!verseRow || verseRow.active !== false) {
+      const shown = verseRow?.title ?
+      { text: verseRow.title, reference: verseRow.reference || verse.reference } :
+      verse;
+      slides.push({
+        id: "verse",
+        eyebrow: verseRow?.eyebrow || "Verse of the day",
+        title: `“${shown.text}”`,
+        body: verseRow?.body || null,
+        meta: shown.reference,
+        image_url: verseRow?.image_url,
+        cta: {
+          label: "Read",
+          ariaLabel: `Read ${shown.reference} in the Bible`,
+          onClick: () => openVerseFor(shown)
+        }
+      });
+    }
+
+    const eventsRow = byKind.get("events");
+    if (!eventsRow || eventsRow.active !== false) {
+      const lines = weekly.slice(0, 3).map((row) => ({
+        id: row.event.id,
+        label: row.when.toLocaleDateString("en-ZA", { weekday: "short" }),
+        primary: row.event.title,
+        secondary: row.when.toLocaleTimeString("en-ZA", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        })
+      }));
+      if (nextEvent && !lines.some((line) => line.id === nextEvent.event.id)) {
+        lines.push({
+          id: nextEvent.event.id,
+          label: nextEvent.when.toLocaleDateString("en-ZA", { day: "numeric", month: "short" }),
+          primary: nextEvent.event.title,
+          secondary: "Next"
+        });
+      }
+      slides.push({
+        id: "events",
+        eyebrow: eventsRow?.eyebrow || "This week",
+        title: eventsRow?.title || "Gather with us",
+        body: eventsRow?.body || null,
+        lines: lines.slice(0, 4),
+        meta: lines.length ? null : "No gatherings on the calendar yet",
+        image_url: eventsRow?.image_url,
+        cta: { label: "All events", onClick: () => navigate({ to: "/events" }) }
+      });
+    }
+
+    const themes = [
+    ["theme_year", "Theme of the year"],
+    ["theme_month", "Theme of the month"]];
+
+    for (const [kind, fallback] of themes) {
+      const row = byKind.get(kind);
+      if (!row || row.active === false || (!row.title && !row.body)) continue;
+      const location = row.reference ? verseLocation(row) : null;
+      slides.push({
+        id: kind,
+        eyebrow: row.eyebrow || fallback,
+        title: row.title || fallback,
+        body: row.body || null,
+        meta: row.reference,
+        image_url: row.image_url,
+        cta: location ?
+        {
+          label: "Read",
+          ariaLabel: `Read ${row.reference} in the Bible`,
+          onClick: () => openVerseFor(row)
+        } :
+        null
+      });
+    }
+
+    return slides;
+  }, [heroRows.items, verse, weekly, nextEvent, navigate, openVerseFor]);
 
   return (
     <div>
@@ -185,7 +275,7 @@ function MemberHome() {
         </div> :
       null}
 
-      <VerseHero verse={verse} onOpen={openVerse} />
+      <HeroSlideshow slides={heroSlides} />
 
       {nextEvent ?
       <div className="glass mt-3 flex items-center gap-3 px-4 py-3">

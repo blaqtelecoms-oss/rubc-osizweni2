@@ -61,6 +61,8 @@ function BiblePage() {
   const [speaking, setSpeaking] = useState(false);
   const [speakingVerse, setSpeakingVerse] = useState(null);
   const [flashVerse, setFlashVerse] = useState(null);
+  const [voices, setVoices] = useState([]);
+  const [voiceName, setVoiceName] = useState("");
 
   const [commentaries, setCommentaries] = useState([]);
   const [commentaryId, setCommentaryId] = useState(DEFAULT_COMMENTARY);
@@ -185,6 +187,33 @@ function BiblePage() {
     }
   }, []);
 
+  // The device's reading voices; the browser announces them asynchronously.
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.speechSynthesis) return undefined;
+    const loadVoices = () => {
+      const list = window.speechSynthesis.getVoices();
+      if (!list.length) return;
+      setVoices(list);
+      setVoiceName((current) => {
+        if (current && list.some((v) => v.name === current)) return current;
+        let saved = "";
+        try {
+          saved = localStorage.getItem("rubc-bible-voice") || "";
+        } catch {
+          // private mode — the picker still works for this visit
+        }
+        const preferred = user?.settings?.tts_voice;
+        const found = [saved, preferred].find(
+          (name) => name && list.some((v) => v.name === name),
+        );
+        return found || (list.find((v) => v.lang?.startsWith("en")) || list[0]).name;
+      });
+    };
+    loadVoices();
+    window.speechSynthesis.addEventListener("voiceschanged", loadVoices);
+    return () => window.speechSynthesis.removeEventListener("voiceschanged", loadVoices);
+  }, [user?.settings?.tts_voice]);
+
   const changeFontSize = (next) => {
     const clamped = Math.max(15, Math.min(27, next));
     setFontSize(clamped);
@@ -226,9 +255,8 @@ function BiblePage() {
     });
     const utter = new SpeechSynthesisUtterance(verses.map((v) => v.text).join(" "));
     utter.rate = rate;
-    const voices = window.speechSynthesis.getVoices();
-    const preferred = user?.settings?.tts_voice;
-    const match = preferred ? voices.find((v) => v.name === preferred) : null;
+    const available = window.speechSynthesis.getVoices();
+    const match = voiceName ? available.find((v) => v.name === voiceName) : null;
     if (match) utter.voice = match;
     utter.onboundary = (event) => {
       const found = offsets.find((o) => event.charIndex >= o.start && event.charIndex <= o.end);
@@ -292,35 +320,69 @@ function BiblePage() {
   const noteCount = useMemo(() => Object.keys(notes).length, [notes]);
 
   const reader = (
-    <div className="tts mt-1 flex items-center gap-3 rounded-full border border-[var(--line)] bg-[var(--surface)] py-2 pl-4 pr-2" style={{ marginTop: 12 }}>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11.5px] font-semibold text-ink">Read aloud</p>
-        <p className="truncate text-[10.5px] text-mu">
-          {bookName(books, book)} {chapter} · {verses.length} verses
-        </p>
+    <div
+      className="tts mt-1 rounded-[16px] border border-[var(--line)] bg-[var(--surface)] px-4 py-3"
+      style={{ marginTop: 12 }}
+    >
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11.5px] font-semibold text-ink">Read aloud</p>
+          <p className="truncate text-[10.5px] text-mu">
+            {bookName(books, book)} {chapter} · {verses.length} verses
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            const next = RATES[(RATES.indexOf(rate) + 1) % RATES.length];
+            setRate(next);
+            if (speaking) {
+              stopSpeaking();
+            }
+          }}
+          className="chip"
+          aria-label={`Reading speed ${rate} times. Change speed`}
+        >
+          {rate}x
+        </button>
+        <button
+          type="button"
+          onClick={toggleSpeak}
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-ink text-[#faf7ef] transition-colors hover:bg-[#1c1c1c]"
+          aria-label={speaking ? "Pause reading aloud" : "Read this chapter aloud"}
+        >
+          {speaking ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+        </button>
       </div>
-      <button
-        type="button"
-        onClick={() => {
-          const next = RATES[(RATES.indexOf(rate) + 1) % RATES.length];
-          setRate(next);
-          if (speaking) {
-            stopSpeaking();
+      <label className="sr-only" htmlFor="bible-voice">
+        Reading voice
+      </label>
+      <select
+        id="bible-voice"
+        value={voiceName}
+        onChange={(event) => {
+          const next = event.target.value;
+          setVoiceName(next);
+          if (speaking) stopSpeaking();
+          try {
+            localStorage.setItem("rubc-bible-voice", next);
+          } catch {
+            // private mode — the choice lasts for this visit only
           }
         }}
-        className="chip"
-        aria-label={`Reading speed ${rate} times. Change speed`}
+        className="ph-input mt-2.5 w-full py-2 text-[11px]"
+        disabled={!voices.length}
       >
-        {rate}x
-      </button>
-      <button
-        type="button"
-        onClick={toggleSpeak}
-        className="flex h-11 w-11 items-center justify-center rounded-full bg-ink text-[#faf7ef] transition-colors hover:bg-[#1c1c1c]"
-        aria-label={speaking ? "Pause reading aloud" : "Read this chapter aloud"}
-      >
-        {speaking ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-      </button>
+        {voices.length ? (
+          voices.map((v) => (
+            <option key={v.name} value={v.name}>
+              {v.name} · {v.lang}
+            </option>
+          ))
+        ) : (
+          <option value="">Default voice</option>
+        )}
+      </select>
     </div>
   );
 

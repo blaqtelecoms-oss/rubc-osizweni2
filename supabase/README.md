@@ -26,6 +26,9 @@ Remembered-device bypass is not supported by this Supabase MFA flow.
 - `migrations/20261205140000_ccel_book_sections.sql` adds `ccel_book_sections`
   (one row per chapter, readable by signed-in members). The reader serves every
   chapter from this table, so it never calls CCEL.
+- `migrations/20261205160000_hero_slides.sql` creates `hero_slides`, the four
+  slides (verse of the day, events, theme of the year, theme of the month) the
+  church office edits at **Admin → Home hero** for the member home hero.
 - `migrations/20261205150000_open_book_sources.sql` records where a work's
   chapters came from (`content_source`) and when they were imported
   (`content_imported_at`), and backfills works that already had stored sections.
