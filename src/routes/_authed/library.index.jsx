@@ -178,7 +178,9 @@ function LibraryPage() {
       .select("*", { count: "exact" })
       .eq("source", "ccel")
       // CCEL holds a few works as metadata only; they are not offered to read.
-      .eq("is_available", true);
+      .eq("is_available", true)
+      // Works whose text has not been imported yet are hidden until storage allows.
+      .not("content_imported_at", "is", null);
 
     const term = debouncedQuery.trim().replace(/[%,()]/g, " ").trim();
     if (term) request = request.or(`title.ilike.%${term}%,author.ilike.%${term}%`);

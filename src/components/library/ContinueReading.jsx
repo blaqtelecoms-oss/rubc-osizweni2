@@ -148,6 +148,8 @@ export function HomeContinueReading() {
           .from("ccel_library_books")
           .select("*")
           .eq("source", "ccel")
+          // Only works whose text is actually stored, matching the library list.
+          .not("content_imported_at", "is", null)
           .order("is_featured", { ascending: false })
           .order("created_at", { ascending: true })
           .limit(1);
