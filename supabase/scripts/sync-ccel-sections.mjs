@@ -30,6 +30,9 @@
  *   --limit=<n>                       stop after n works
  *   --batch-size=<n>                  works per batch (default: 10)
  *   --force                           re-import works already stored
+ *   --static-only                     read CCEL's static ThML file only (no
+ *                                     Gutenberg/Archive search)
+ *   --skip=<author>/<work>,...        works a resumed sweep should not retry
  *   --delay-ms=<n>                    pause between works (default: 800)
  *   --request-delay-ms=<n>            pause between upstream requests (default: 300)
  *   --retries=<n>                     retries per transient request failure (default: 3)
@@ -96,6 +99,17 @@ const books = args.filter((arg) => arg.startsWith("--book=")).map((arg) => arg.s
 const allBooks = args.includes("--all");
 const force = args.includes("--force");
 const dryRun = args.includes("--dry-run");
+// Skip the open-edition search and read CCEL's static ThML file directly: one
+// request per work instead of a search plus downloads, for a whole-catalogue sweep.
+const staticOnly = args.includes("--static-only");
+// Works a resumed sweep should not retry, as a comma-separated list.
+const skipWorks = new Set(
+  args
+    .filter((arg) => arg.startsWith("--skip="))
+    .flatMap((arg) => arg.slice(7).split(","))
+    .map((pair) => pair.trim())
+    .filter(Boolean),
+);
 const reportArg = args.find((arg) => arg.startsWith("--report="));
 const reportPath = reportArg ? reportArg.slice(9) : "";
 
@@ -153,6 +167,12 @@ function describeFailure(failure) {
   return `${status}${failure.reason}${url}`;
 }
 
+/** Drop works the caller asked to skip — usually ones an earlier run failed. */
+function skipListed(rows) {
+  if (!skipWorks.size) return rows;
+  return rows.filter((row) => !skipWorks.has(`${row.author_slug}/${row.work_slug}`));
+}
+
 async function loadBooks() {
   const select = "id,title,author,author_slug,work_slug,sections,content_imported_at";
   if (books.length) {
@@ -169,10 +189,13 @@ async function loadBooks() {
   }
 
   if (allBooks) {
-    const query = `${REST}/ccel_library_books?select=${select}&source=eq.ccel&is_available=eq.true&order=title`;
+    // Only works that still need content, so a resumed sweep moves forward
+    // instead of re-reading the whole catalogue.
+    const pending = force ? "" : "&content_imported_at=is.null";
+    const query = `${REST}/ccel_library_books?select=${select}&source=eq.ccel&is_available=eq.true&order=title${pending}`;
     const response = await fetch(query, { headers });
     if (!response.ok) throw new Error(`Could not read the catalogue (HTTP ${response.status}).`);
-    return response.json();
+    return skipListed(await response.json());
   }
 
   const popularFilters = POPULAR_BOOKS.map((pair) => {
@@ -184,7 +207,7 @@ async function loadBooks() {
     `&or=(${["is_featured.eq.true", ...popularFilters].join(",")})&order=title`;
   const response = await fetch(query, { headers });
   if (!response.ok) throw new Error(`Could not read the catalogue (HTTP ${response.status}).`);
-  return response.json();
+  return skipListed(await response.json());
 }
 
 async function deleteStoredSections(bookId) {
@@ -280,36 +303,44 @@ async function importBook(book) {
   let source = "";
   let url = "";
 
-  try {
-    const openText = await loadOpenText(book, requestOptions);
-    rows = chaptersFor(book, openText).filter((row) => textLength(row.html_content) > 0);
-    source = openText.source;
-    url = openText.url;
-    if (!rows.length) {
-      throw new SourceError(`No readable text in ${openText.source}.`, {
-        url,
-        reason: "parsed text is empty (no chapters with content)",
-      });
-    }
-  } catch (error) {
-    // No open edition, or one with no readable text: fall back to CCEL's static
-    // archive file so the work still opens in the reader.
+  if (staticOnly) {
+    const staticWork = await loadStaticSections(book, requestOptions);
+    rows = staticWork.rows;
+    source = staticWork.source;
+    url = staticWork.url;
+  } else {
     try {
-      const staticWork = await loadStaticSections(book, requestOptions);
-      rows = staticWork.rows;
-      source = staticWork.source;
-      url = staticWork.url;
-    } catch (staticError) {
-      throw new SourceError(`${error.message} No CCEL archive file either: ${staticError.message}`, {
-        url: error.url,
-        status: error.status,
-        reason: error.reason,
-      });
+      const openText = await loadOpenText(book, requestOptions);
+      rows = chaptersFor(book, openText).filter((row) => textLength(row.html_content) > 0);
+      source = openText.source;
+      url = openText.url;
+      if (!rows.length) {
+        throw new SourceError(`No readable text in ${openText.source}.`, {
+          url,
+          reason: "parsed text is empty (no chapters with content)",
+        });
+      }
+    } catch (error) {
+      // No open edition, or one with no readable text: fall back to CCEL's static
+      // archive file so the work still opens in the reader.
+      try {
+        const staticWork = await loadStaticSections(book, requestOptions);
+        rows = staticWork.rows;
+        source = staticWork.source;
+        url = staticWork.url;
+      } catch (staticError) {
+        throw new SourceError(`${error.message} No CCEL archive file either: ${staticError.message}`, {
+          url: error.url,
+          status: error.status,
+          reason: error.reason,
+        });
+      }
     }
   }
 
   if (dryRun) {
-    return { chapters: rows.length, source, url };
+    const bytes = rows.reduce((sum, row) => sum + (row.html_content || "").length, 0);
+    return { chapters: rows.length, source, url, bytes };
   }
 
   await deleteStoredSections(book.id);

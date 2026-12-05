@@ -50,22 +50,25 @@ Second chapter text.`;
   assert.match(parsed.get("sample.ii"), /Second chapter text/);
 });
 
-test("ThML divisions become sections and front matter is skipped", () => {
+test("ThML divisions become sections without duplicating nested chapters", () => {
   const body = `<p>${"Word ".repeat(60)}</p>`;
   const xml = `
-    <div1 id="i" title="TITLE">${body}</div1>
-    <div1 id="ii" title="PREFACE">${body}</div1>
-    <div1 id="v" title="A">${body}</div1>
-    <div1 id="vi" title="B.">${body}</div1>`;
+    <div1 title="Title Page">${body}</div1>
+    <div1 title="PART ONE">
+      <div2 title="CHAPTER 1">${body}</div2>
+      <div2 title="CHAPTER 2">${body}</div2>
+    </div1>
+    <div1 title="A">${body}</div1>`;
 
-  const rows = thmlSections(xml, "dictionarybible");
+  const rows = thmlSections(xml, "auto");
 
   assert.deepEqual(
     rows.map((row) => [row.section_slug, row.title, row.section_index]),
     [
-      ["dictionarybible.v", "A", 1],
-      ["dictionarybible.vi", "B.", 2],
+      ["auto.1", "CHAPTER 1", 1],
+      ["auto.2", "CHAPTER 2", 2],
+      ["auto.3", "A", 3],
     ],
   );
-  assert.match(rows[0].html_content, /<h3>A<\/h3>/);
+  assert.match(rows[0].html_content, /<h3>CHAPTER 1<\/h3>/);
 });

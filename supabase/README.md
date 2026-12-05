@@ -56,10 +56,26 @@ Remembered-device bypass is not supported by this Supabase MFA flow.
   `--all` (every available catalogue work), `--book=<author_slug>/<work_slug>`
   (repeatable), `--limit=<n>`, `--batch-size=<n>` (works per batch, default 10),
   `--force` (re-import works already stored), `--dry-run` (resolve sources
-  without writing), `--delay-ms=<n>` (pause between works, default 800 ms),
+  without writing), `--static-only` (read CCEL's static ThML file directly — one
+  request per work, for a whole-catalogue sweep), `--skip=<author>/<work>,...`
+  (works a resumed sweep should not retry), `--delay-ms=<n>` (pause between
+  works, default 800 ms),
   `--request-delay-ms=<n>` (pause between upstream requests, default 300 ms),
   `--retries=<n>` (retries for transient failures, default 3), and
   `--report=<path>` (also write the run report as JSON).
+
+  A whole-catalogue sweep reads CCEL's static file once per work:
+
+  ```bash
+  node supabase/scripts/sync-ccel-sections.mjs --all --static-only \
+    --delay-ms=0 --request-delay-ms=0 --report=/tmp/sweep.json
+  ```
+
+  Re-run it with `--skip=` holding the failed works from the previous report to
+  resume. Of the 1,300 catalogue works, 1,031 carry text. The other 269 have no
+  digital edition on CCEL — `ccel.org/ccel/<author>/<work>.xml` is a "Work info"
+  page rather than a text — and no Gutenberg/Archive edition either, so the
+  reader labels them "Text not imported".
 
   Each work is committed on its own and works already imported are skipped, so a
   long `--all` sweep can be stopped and re-run to resume where it left off.

@@ -80,7 +80,7 @@ function pathMatches(node, workSlug, sectionSlug) {
 
 function ownContent(xml, node) {
   const children = node.children
-    .filter((child) => child.id && child.end > child.start)
+    .filter((child) => child.end > child.start)
     .sort((left, right) => left.start - right.start);
   const fragments = [];
   let cursor = node.openEnd;
@@ -151,20 +151,31 @@ const FRONT_MATTER =
   /^(title|title page|copyright|contents|table of contents|preface|foreword|introduction|dedication|acknowledg|abbreviations|bibliograph|index|errata|list of|note on the text)/i;
 
 /**
- * A work's top-level ThML divisions as reader sections. CCEL's own master file is
- * the last source for a work that no open edition covers: its `div1` nodes are
- * the work's books or chapters — for a reference work, its letter groups.
+ * A work's ThML divisions as reader sections. CCEL's own master file is the last
+ * source for a work that no open edition covers: its divisions are the work's
+ * books and chapters — for a reference work, its letter groups.
+ *
+ * Divisions nest (a part holds chapters, a letter holds entries), so every level
+ * is visited and only divisions with text of their own become sections; a part
+ * that merely holds chapters adds no empty section of its own.
  */
 export function thmlSections(xml, workSlug) {
   const source = String(xml || "");
+  const nodes = [];
+  const visit = (node) => {
+    nodes.push(node);
+    node.children.forEach(visit);
+  };
+  parseSectionTree(source).forEach(visit);
+
   const rows = [];
-  for (const node of parseSectionTree(source)) {
+  for (const node of nodes) {
     const title = String(node.title || "").trim();
-    if (!node.id || !title || FRONT_MATTER.test(title)) continue;
+    if (!title || FRONT_MATTER.test(title)) continue;
     const html = thmlToHtml(ownContent(source, node), title);
     if (sectionTextLength(html) < MIN_SECTION_CHARS) continue;
     rows.push({
-      section_slug: `${workSlug}.${node.id}`,
+      section_slug: `${workSlug}.${rows.length + 1}`,
       section_index: rows.length + 1,
       title,
       html_content: html,
