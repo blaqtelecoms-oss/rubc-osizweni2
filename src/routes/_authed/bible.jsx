@@ -36,6 +36,7 @@ export const Route = createFileRoute("/_authed/bible")({
 });
 
 const RATES = [0.8, 1, 1.25];
+const COMMENTARY_PREF = "rubc.bible.commentary";
 
 function BiblePage() {
   const search = Route.useSearch();
@@ -80,6 +81,27 @@ function BiblePage() {
   );
   const versionShort =
     TRANSLATIONS.find((item) => item.id === translation)?.short || "KJV";
+
+  // The reader's commentary choice is remembered until they change it back.
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(COMMENTARY_PREF) === "off") setShowNotes(false);
+    } catch {
+      /* storage unavailable — keep the default */
+    }
+  }, []);
+
+  const toggleCommentary = () => {
+    setShowNotes((on) => {
+      const next = !on;
+      try {
+        window.localStorage.setItem(COMMENTARY_PREF, next ? "on" : "off");
+      } catch {
+        /* storage unavailable — the choice still applies to this visit */
+      }
+      return next;
+    });
+  };
 
   // The books and their chapter counts for the chosen version.
   useEffect(() => {
@@ -499,7 +521,7 @@ function BiblePage() {
             </select>
             <button
               type="button"
-              onClick={() => setShowNotes((on) => !on)}
+              onClick={toggleCommentary}
               aria-pressed={showNotes}
               className="chip flex-none"
               data-on={showNotes}
