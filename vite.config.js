@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import base44 from "@base44/vite-plugin";
 import { cloudflare } from "@cloudflare/vite-plugin";
+import netlify from "@netlify/vite-plugin-tanstack-start";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -12,7 +14,15 @@ const NOT_PREBUNDLED = new Set(["react", "react-dom", "@base44/vite-plugin", "@t
 const { dependencies } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 const PREBUNDLE = Object.keys(dependencies).filter((name) => !NOT_PREBUNDLED.has(name));
 
+// Netlify sets NETLIFY=true in its builds. There the server is built as a Netlify Function instead of a
+// Cloudflare Worker, and `cloudflare:workers` (imported by the managed error capture) points at a small shim.
+// Everywhere else, including Base44, the Cloudflare Worker build below is unchanged.
+const ON_NETLIFY = process.env.NETLIFY === "true";
+
 export default defineConfig({
+  ...(ON_NETLIFY && {
+    resolve: { alias: { "cloudflare:workers": fileURLToPath(new URL("./src/lib/cloudflare-workers-shim.js", import.meta.url)) } },
+  }),
   optimizeDeps: { include: PREBUNDLE },
   environments: {
     ssr: {
@@ -30,8 +40,9 @@ export default defineConfig({
       visualEditAgent: false,
     }),
     // No inspector: a restarted dev server would race the old one for port 9229 and crash.
-    cloudflare({ viteEnvironment: { name: "ssr" }, inspectorPort: false }),
+    ...(ON_NETLIFY ? [] : [cloudflare({ viteEnvironment: { name: "ssr" }, inspectorPort: false })]),
     tanstackStart({ srcDirectory: "src" }),
+    ...(ON_NETLIFY ? [netlify()] : []),
     react(),
   ],
 });
