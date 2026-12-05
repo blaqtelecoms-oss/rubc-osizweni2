@@ -44,8 +44,8 @@ export function LoginPage() {
       title={adminPortal ? "Admin sign in" : "Member sign in"}
       subtitle={adminPortal ? "Sign in to the church office." : "Sign in to continue."}
       footer={
-        <Link to="/portal" className="text-gold hover:underline">
-          Choose a different portal
+        <Link to="/" className="text-gold hover:underline">
+          Back to sign in
         </Link>
       }
     >

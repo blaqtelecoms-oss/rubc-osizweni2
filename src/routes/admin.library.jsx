@@ -218,7 +218,7 @@ function AdminLibrary() {
           {items.map((item) => (
             <div key={item.id} className="glass-row">
               <span className="h-12 w-9 flex-none overflow-hidden rounded-[8px] bg-gradient-to-br from-[#e0ad55] to-[#5e3210]">
-                {item.cover_url ? <img src={item.cover_url} alt="" className="h-full w-full object-cover" /> : null}
+                {item.cover_url ? <img src={item.cover_url} alt="" className="h-full w-full object-contain" /> : null}
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[12.5px] font-semibold text-[hsl(var(--foreground))]">{item.title}</p>

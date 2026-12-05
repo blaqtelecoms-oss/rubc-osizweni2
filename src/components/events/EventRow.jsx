@@ -6,9 +6,16 @@ export default function EventRow({ event, occurrence, reminderOn, onToggleRemind
   const when = occurrence || event.starts_at;
   return (
     <div className="glass-row">
+      {event.image_url ?
+      <img
+        src={event.image_url}
+        alt=""
+        className="h-11 w-11 flex-none rounded-[16px] border border-[var(--line)] bg-[rgba(25,21,16,0.06)] object-contain" /> :
+
       <span className="avatar h-11 w-11 rounded-[16px] text-[11px]">
         {new Date(when).getDate()}
       </span>
+      }
       <div className="min-w-0 flex-1">
         <p className="truncate text-[12.5px] font-semibold text-[hsl(var(--foreground))]">{event.title}</p>
         <p className="truncate text-[11px] text-mu">

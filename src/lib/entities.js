@@ -13,6 +13,7 @@ export const ENTITY_TABLES = {
   EventReminder: "event_reminders",
   DailyVerse: "daily_verses",
   HeroSlide: "hero_slides",
+  Notification: "notifications",
   BibleHighlight: "bible_highlights",
   Fund: "funds",
   Transaction: "transactions",

@@ -382,13 +382,13 @@ function CcelReader() {
       </div>
 
       <div
-        className="mb-3 flex flex-wrap items-center gap-2 rounded-full border px-3 py-2"
+        className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-[16px] border px-2.5 py-2 sm:rounded-full sm:px-3"
         style={{ borderColor: palette.border, background: palette.chrome }}
       >
         <button
           type="button"
           onClick={() => setTocOpen(true)}
-          className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-semibold"
+          className="flex h-9 items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold sm:h-auto sm:py-1.5 sm:text-[10px]"
           style={{ borderColor: palette.border, color: palette.text }}
         >
           <List className="h-3.5 w-3.5" aria-hidden="true" />
@@ -396,39 +396,41 @@ function CcelReader() {
         </button>
 
         <span
-          className="mx-0.5 h-5 w-px"
+          className="mx-0.5 hidden h-5 w-px sm:block"
           style={{ background: palette.border }}
           aria-hidden="true"
         />
 
-        <span
-          className="text-[9px] font-semibold uppercase tracking-[0.16em]"
-          style={{ color: palette.muted }}
-        >
-          Text
-        </span>
-        <div className="flex items-center gap-1">
-          {Object.keys(SIZES).map((key) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => changeSize(key)}
-              aria-pressed={size === key}
-              aria-label={`Text size ${key.toUpperCase()}`}
-              className="flex h-8 w-8 items-center justify-center rounded-full border text-[11px] font-bold transition-colors"
-              style={{
-                borderColor: size === key ? "#ff6600" : palette.border,
-                background: size === key ? "#ff6600" : "transparent",
-                color: size === key ? "#ffffff" : palette.text,
-              }}
-            >
-              {key.toUpperCase()}
-            </button>
-          ))}
+        <div className="flex items-center gap-1.5">
+          <span
+            className="text-[9px] font-semibold uppercase tracking-[0.16em]"
+            style={{ color: palette.muted }}
+          >
+            Text
+          </span>
+          <div className="flex items-center gap-1">
+            {Object.keys(SIZES).map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => changeSize(key)}
+                aria-pressed={size === key}
+                aria-label={`Text size ${key.toUpperCase()}`}
+                className="flex h-9 w-9 items-center justify-center rounded-full border text-[11px] font-bold transition-colors sm:h-8 sm:w-8"
+                style={{
+                  borderColor: size === key ? "#ff6600" : palette.border,
+                  background: size === key ? "#ff6600" : "transparent",
+                  color: size === key ? "#ffffff" : palette.text,
+                }}
+              >
+                {key.toUpperCase()}
+              </button>
+            ))}
+          </div>
         </div>
 
         <span
-          className="mx-0.5 h-5 w-px"
+          className="mx-0.5 hidden h-5 w-px sm:block"
           style={{ background: palette.border }}
           aria-hidden="true"
         />
@@ -437,7 +439,7 @@ function CcelReader() {
           type="button"
           onClick={() => changeTheme(theme === "cream" ? "charcoal" : "cream")}
           aria-pressed={theme === "charcoal"}
-          className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-semibold"
+          className="flex h-9 items-center gap-1.5 rounded-full border px-3 text-[10.5px] font-semibold sm:h-auto sm:py-1.5 sm:text-[10px]"
           style={{ borderColor: palette.border, color: palette.text }}
         >
           {theme === "cream" ? (
@@ -452,7 +454,7 @@ function CcelReader() {
           type="button"
           onClick={onDownload}
           disabled={!sectionHtml}
-          className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-semibold disabled:opacity-40"
+          className="flex h-9 items-center gap-1.5 rounded-full border px-3 text-[10.5px] font-semibold disabled:opacity-40 sm:h-auto sm:py-1.5 sm:text-[10px]"
           style={{ borderColor: palette.border, color: palette.text }}
         >
           <Download className="h-3.5 w-3.5" aria-hidden="true" />

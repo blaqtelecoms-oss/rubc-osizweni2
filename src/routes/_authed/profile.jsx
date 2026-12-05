@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Camera, LogOut } from "lucide-react";
+import { Camera, LogOut, X } from "lucide-react";
 import { toast } from "sonner";
 import PageTitle from "@/components/shell/PageTitle";
 import ProfileForm from "@/components/member/ProfileForm";
@@ -90,6 +90,25 @@ function ProfilePage() {
     }
   };
 
+  const removePhoto = async () => {
+    if (!user?.avatar_url) return;
+    setUploading(true);
+    try {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ avatar_url: "" })
+        .eq("id", user.id);
+      if (error) throw error;
+      setPhotoUrl("");
+      await refresh();
+      toast("Photo removed");
+    } catch {
+      toast("Couldn’t remove that photo.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const sendPasswordReset = async () => {
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(user.email, {
@@ -129,6 +148,18 @@ function ProfilePage() {
                 
                 <Camera className="h-[15px] w-[15px]" aria-hidden="true" />
               </button>
+              {user?.avatar_url ?
+              <button
+                type="button"
+                onClick={removePhoto}
+                disabled={uploading}
+                aria-label="Remove profile photo"
+                className="absolute -bottom-0.5 -left-0.5 flex h-8 w-8 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] shadow-[0_6px_14px_-8px_rgba(25,21,16,0.6)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand)] disabled:opacity-50">
+
+                <X className="h-[15px] w-[15px]" aria-hidden="true" />
+              </button> :
+              null}
+              
               <input
                 ref={photoInput}
                 type="file"
@@ -148,7 +179,7 @@ function ProfilePage() {
               <span className="tag">{servingRoleLabel(profile?.serving_role)}</span>
             </p>
             <p className="mt-2 text-center text-[10.5px] text-mu">
-              {uploading ? "Uploading your photo…" : "Tap the camera to change your photo."}
+              {uploading ? "Uploading your photo…" : "Tap the camera to change your photo, or × to remove it."}
             </p>
           </div>
 
@@ -239,7 +270,7 @@ function ProfilePage() {
             </Link>
             <button
               type="button"
-              onClick={() => logout("/portal")}
+              onClick={() => logout("/")}
               className="pill-btn w-full">
               
               <LogOut className="h-4 w-4" aria-hidden="true" /> Sign out

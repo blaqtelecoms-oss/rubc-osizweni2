@@ -56,7 +56,7 @@ export function AuthProvider({ children }) {
       isLoadingAuth: isPending,
       authError: data?.error ?? (error ? { type: "unknown", message: error.message ?? "Failed to load session" } : null),
       refresh: () => queryClient.fetchQuery({ ...authQuery, staleTime: 0 }),
-      logout: async (redirectTo = "/login") => {
+      logout: async (redirectTo = "/") => {
         queryClient.setQueryData(authQuery.queryKey, { user: null, error: null });
         const { error: signOutError } = await supabase.auth.signOut();
         if (signOutError) throw signOutError;

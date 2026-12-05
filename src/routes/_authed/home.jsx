@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Bell, BellRing, BookOpen, CalendarDays, NotebookPen } from "lucide-react";
-import { toast } from "sonner";
+import { BellRing, BookOpen, CalendarDays, NotebookPen } from "lucide-react";
 import EmptyState from "@/components/shell/EmptyState";
 import SectionHead from "@/components/shell/SectionHead";
 import HeroSlideshow from "@/components/home/HeroSlideshow";
-import UserAvatar from "@/components/member/UserAvatar";
+import MemberHeaderActions from "@/components/member/MemberHeaderActions";
 import QuickActions, { SearchField } from "@/components/member/QuickActions";
 import { HomeContinueReading } from "@/components/library/ContinueReading";
 import { useAuth } from "@/lib/AuthContext";
-import { displayName, firstName, useMemberProfile } from "@/lib/memberProfile";
+import { firstName, useMemberProfile } from "@/lib/memberProfile";
 import { useList } from "@/lib/useList";
 import { greeting, isWeekly, nextOccurrence } from "@/lib/format";
 import { dailyVerseFor, verseLocation } from "@/lib/dailyVerse";
@@ -194,15 +193,7 @@ function MemberHome() {
           null}
         </div>
         <div className="flex flex-none items-center gap-2 pt-1">
-          <button
-            type="button"
-            onClick={() => toast("No new reminders", { description: "Your event reminders will appear here." })}
-            className="icon-btn"
-            aria-label="Reminders">
-            
-            <Bell className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <UserAvatar user={{ ...user, full_name: displayName(profile, user) }} />
+          <MemberHeaderActions />
         </div>
       </div>
 

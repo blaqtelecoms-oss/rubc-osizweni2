@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import base44 from "@base44/vite-plugin";
 import { cloudflare } from "@cloudflare/vite-plugin";
+import netlify from "@netlify/vite-plugin-tanstack-start";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -11,6 +12,21 @@ import { defineConfig } from "vite";
 const NOT_PREBUNDLED = new Set(["react", "react-dom", "@base44/vite-plugin", "@tanstack/react-start", "@tanstack/react-router", "@tanstack/react-router-ssr-query", "tailwindcss-animate"]);
 const { dependencies } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 const PREBUNDLE = Object.keys(dependencies).filter((name) => !NOT_PREBUNDLED.has(name));
+
+// Netlify sets NETLIFY=true in its build environment. There the SSR entry becomes a Netlify Function instead of
+// a Cloudflare Worker, so the Cloudflare plugin is left out. Everywhere else (local dev, Base44) nothing changes.
+const onNetlify = process.env.NETLIFY === "true";
+
+// The platform's error reporter imports the Worker-only `cloudflare:workers` module. Off Cloudflare it is given
+// an empty stand-in, so the same source builds and runs on a host that has no Worker bindings.
+const cloudflareWorkersStandIn = {
+  name: "cloudflare-workers-stand-in",
+  resolveId: (id) => (id === "cloudflare:workers" ? "\0cloudflare:workers" : null),
+  load: (id) =>
+    id === "\0cloudflare:workers"
+      ? "export const env = (typeof process !== 'undefined' && process.env) || {};\nexport const waitUntil = (promise) => { Promise.resolve(promise).catch(() => {}); };\n"
+      : null,
+};
 
 export default defineConfig({
   optimizeDeps: { include: PREBUNDLE },
@@ -30,8 +46,9 @@ export default defineConfig({
       visualEditAgent: false,
     }),
     // No inspector: a restarted dev server would race the old one for port 9229 and crash.
-    cloudflare({ viteEnvironment: { name: "ssr" }, inspectorPort: false }),
+    onNetlify ? cloudflareWorkersStandIn : cloudflare({ viteEnvironment: { name: "ssr" }, inspectorPort: false }),
     tanstackStart({ srcDirectory: "src" }),
     react(),
+    ...(onNetlify ? [netlify()] : []),
   ],
 });
