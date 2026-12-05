@@ -1,0 +1,13 @@
+# Netlify build. `NETLIFY=true` is set by Netlify itself, and vite.config.js uses it to build the SSR entry
+# as a Netlify Function instead of the Cloudflare Worker (which stays the Base44/local build).
+[build]
+  command = "npm run build"
+  publish = "dist/client"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Required environment variables (Project configuration → Environment variables):
+#   VITE_SUPABASE_URL           inlined into the browser build and the server bundle
+#   VITE_SUPABASE_ANON_KEY      or VITE_SUPABASE_PUBLISHABLE_KEY
+#   SUPABASE_SERVICE_ROLE_KEY   server only — never expose it to the browser

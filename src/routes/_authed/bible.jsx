@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
   BookOpen,
@@ -251,7 +251,11 @@ function BiblePage() {
     }
   };
 
+  // Each run gets a token: cancelling bumps it, so a late utterance can never keep reading.
+  const speechToken = useRef(0);
+
   const stopSpeaking = () => {
+    speechToken.current += 1;
     if (typeof window !== "undefined" && window.speechSynthesis) window.speechSynthesis.cancel();
     setSpeaking(false);
     setSpeakingVerse(null);
@@ -262,7 +266,17 @@ function BiblePage() {
     stopSpeaking();
   }, [book, chapter]);
 
-  const toggleSpeak = () => {
+  const voiceFor = () => {
+    const available = window.speechSynthesis.getVoices();
+    if (!available.length) return null;
+    return (
+      (voiceName && available.find((v) => v.name === voiceName)) ||
+      available.find((v) => v.lang?.startsWith("en")) ||
+      available[0]
+    );
+  };
+
+  const toggleSpeak = async () => {
     if (typeof window === "undefined" || !window.speechSynthesis) {
       toast("Read-aloud isn’t supported in this browser.", {
         description: "Try Chrome, Safari or Edge on a device with sound.",
@@ -274,28 +288,86 @@ function BiblePage() {
       return;
     }
     if (!verses.length) return;
-    const offsets = [];
-    let cursor = 0;
+
+    const synth = window.speechSynthesis;
+
+    // A voice the reader picked may still be loading. The default voice needs no wait, so reading starts at once.
+    if (voiceName && !synth.getVoices().some((v) => v.name === voiceName)) {
+      await new Promise((resolve) => {
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          synth.removeEventListener("voiceschanged", done);
+          resolve();
+        };
+        const timer = setTimeout(done, 1200);
+        synth.addEventListener("voiceschanged", done);
+      });
+    }
+
+    // Short chunks, one after another: a single long utterance stalls part-way in Chrome.
+    const chunks = [];
     verses.forEach((v) => {
-      offsets.push({ verse: v.n, start: cursor, end: cursor + v.text.length });
-      cursor += v.text.length + 1;
+      const text = String(v.text || "").trim();
+      if (!text) return;
+      const last = chunks[chunks.length - 1];
+      if (last && last.text.length + text.length < 240) last.text += ` ${text}`;
+      else chunks.push({ text, verse: v.n });
     });
-    const utter = new SpeechSynthesisUtterance(verses.map((v) => v.text).join(" "));
-    utter.rate = rate;
-    const available = window.speechSynthesis.getVoices();
-    const match = voiceName ? available.find((v) => v.name === voiceName) : null;
-    if (match) utter.voice = match;
-    utter.onboundary = (event) => {
-      const found = offsets.find((o) => event.charIndex >= o.start && event.charIndex <= o.end);
-      if (found) setSpeakingVerse(found.verse);
+    if (!chunks.length) return;
+
+    const token = (speechToken.current += 1);
+    const voice = voiceFor();
+    // A paused engine drops speak(), and so does a cancel() in the same tick.
+    synth.resume();
+    synth.cancel();
+
+    const play = (index) => {
+      if (token !== speechToken.current) return;
+      if (index >= chunks.length) {
+        setSpeaking(false);
+        setSpeakingVerse(null);
+        return;
+      }
+      const chunk = chunks[index];
+      const utter = new SpeechSynthesisUtterance(chunk.text);
+      utter.rate = rate;
+      if (voice) {
+        utter.voice = voice;
+        utter.lang = voice.lang;
+      }
+      let started = false;
+      utter.onstart = () => {
+        if (token !== speechToken.current) return;
+        started = true;
+        setSpeaking(true);
+        setSpeakingVerse(chunk.verse);
+      };
+      utter.onend = () => {
+        if (token === speechToken.current) play(index + 1);
+      };
+      utter.onerror = (event) => {
+        // cancel() reports itself as an error on the utterance it stopped.
+        if (token !== speechToken.current || event?.error === "interrupted" || event?.error === "canceled") return;
+        stopSpeaking();
+        toast("Couldn’t read this chapter aloud.", { description: "Try again, or choose another voice." });
+      };
+      setSpeaking(true);
+      setSpeakingVerse(chunk.verse);
+      // speak() can fail synchronously, and that error resets the state above — so it comes last.
+      synth.speak(utter);
+      // Nothing came out: put the button back so the reader can try again.
+      setTimeout(() => {
+        if (token !== speechToken.current || started || synth.speaking || synth.pending) return;
+        setSpeaking(false);
+        setSpeakingVerse(null);
+      }, 2500);
     };
-    utter.onend = () => {
-      setSpeaking(false);
-      setSpeakingVerse(null);
-    };
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utter);
-    setSpeaking(true);
+
+    // Let the cancel() settle first.
+    setTimeout(() => play(0), 60);
   };
 
   const goToChapter = (nextBook, nextChapter) => {

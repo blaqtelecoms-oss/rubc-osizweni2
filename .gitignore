@@ -14,6 +14,7 @@ node_modules
 # .wrangler deployment metadata; every build regenerates all of them.
 dist
 .wrangler
+.netlify
 .tanstack
 .dev.vars*
 

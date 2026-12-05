@@ -30,6 +30,27 @@ npm run build
 The build emits the client assets and Cloudflare Worker. There is no
 `index.html`: the document is rendered from `src/routes/__root.jsx`.
 
+## Deploy to Netlify
+
+`netlify.toml` is committed, so a Netlify site pointed at this repository builds
+with `npm run build`, publishes `dist/client` and deploys the TanStack Start SSR
+entry as a Netlify Function.
+
+Netlify sets `NETLIFY=true` during the build, and `vite.config.js` uses it to
+swap the Cloudflare plugin for `@netlify/vite-plugin-tanstack-start`. Local dev
+and the Base44 platform build are unchanged.
+
+Set these environment variables in the Netlify site (Project configuration →
+Environment variables) before the first deploy:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY` (or `VITE_SUPABASE_PUBLISHABLE_KEY`)
+- `SUPABASE_SERVICE_ROLE_KEY` — server only, never exposed to the browser
+
+The `VITE_*` values are inlined at build time, so a change there needs a new
+deploy. Also add the Netlify site URL to the Supabase Auth redirect allow list.
+
+
 ## App structure
 
 - Pages are file-based routes in `src/routes/`.

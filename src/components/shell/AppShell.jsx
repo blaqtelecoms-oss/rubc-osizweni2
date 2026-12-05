@@ -121,8 +121,9 @@ export default function AppShell({ children }) {
   const hideTabs = pathname.startsWith("/notes/");
   const isOnboarding = pathname === "/onboarding";
   // Home carries its own notification bell and profile icon in the greeting header,
-  // and More shows the member card with the profile.
-  const showHeaderActions = !isAdminSection && pathname !== "/home" && pathname !== "/more";
+  // More shows the member card with the profile, and Profile shows the member's photo.
+  const showHeaderActions =
+    !isAdminSection && !["/home", "/more", "/profile"].includes(pathname);
 
   // Onboarding is a focused first step: no navigation, just the form.
   if (isOnboarding) {
