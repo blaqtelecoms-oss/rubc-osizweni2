@@ -166,61 +166,36 @@
   }
 
   /* ---------- splash: service photo blended into the paper surface ---------- */
+  /* Full width of the image is kept so both figures stay in frame; the edges
+     dissolve into the page with gradient masks instead of a hard crop. */
   .splash-photo {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
+    position: relative;
+    aspect-ratio: 16 / 9;
     overflow: hidden;
+    -webkit-mask-image: linear-gradient(
+      180deg,
+      transparent 0%,
+      #000 3%,
+      #000 64%,
+      rgba(0, 0, 0, 0.55) 86%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      180deg,
+      transparent 0%,
+      #000 3%,
+      #000 64%,
+      rgba(0, 0, 0, 0.55) 86%,
+      transparent 100%
+    );
   }
 
   .splash-photo img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: 52% 24%;
-    filter: saturate(1.02) contrast(1.02);
-    -webkit-mask-image: linear-gradient(
-      180deg,
-      #000 0%,
-      #000 30%,
-      rgba(0, 0, 0, 0.72) 44%,
-      rgba(0, 0, 0, 0.28) 53%,
-      transparent 64%
-    );
-    mask-image: linear-gradient(
-      180deg,
-      #000 0%,
-      #000 30%,
-      rgba(0, 0, 0, 0.72) 44%,
-      rgba(0, 0, 0, 0.28) 53%,
-      transparent 64%
-    );
-  }
-
-  .splash-veil {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background:
-      radial-gradient(52% 32% at 88% 2%, rgba(255, 102, 0, 0.2), transparent 72%),
-      linear-gradient(
-        180deg,
-        rgba(247, 246, 242, 0.9) 0%,
-        rgba(247, 246, 242, 0.62) 16%,
-        rgba(247, 246, 242, 0.42) 30%,
-        rgba(247, 246, 242, 0.66) 44%,
-        rgba(247, 246, 242, 0.92) 54%,
-        #f4f3ef 64%
-      );
-  }
-
-  /* Keeps dark ink readable where it sits over the photo. */
-  .on-photo-ink {
-    text-shadow:
-      0 1px 1px rgba(255, 255, 255, 0.6),
-      0 0 26px rgba(255, 255, 255, 0.72);
+    object-position: 50% 0%;
+    filter: saturate(1.04) contrast(1.02);
   }
 
   .splash-card {
@@ -244,52 +219,29 @@
   }
 
   @media (min-width: 1024px) {
-    .splash-photo img {
-      object-position: 68% 26%;
+    .splash-photo {
+      aspect-ratio: 3 / 2;
+      border-radius: 22px;
       -webkit-mask-image: linear-gradient(
-        100deg,
+        180deg,
         transparent 0%,
-        rgba(0, 0, 0, 0.12) 22%,
-        rgba(0, 0, 0, 0.6) 42%,
-        #000 60%
+        #000 3%,
+        #000 76%,
+        rgba(0, 0, 0, 0.5) 92%,
+        transparent 100%
       );
       mask-image: linear-gradient(
-        100deg,
+        180deg,
         transparent 0%,
-        rgba(0, 0, 0, 0.12) 22%,
-        rgba(0, 0, 0, 0.6) 42%,
-        #000 60%
+        #000 3%,
+        #000 76%,
+        rgba(0, 0, 0, 0.5) 92%,
+        transparent 100%
       );
     }
 
-    .splash-veil {
-      background:
-        radial-gradient(44% 38% at 96% 0%, rgba(255, 102, 0, 0.18), transparent 70%),
-        linear-gradient(
-          90deg,
-          #f4f3ef 0%,
-          rgba(244, 243, 239, 0.96) 30%,
-          rgba(244, 243, 239, 0.62) 48%,
-          rgba(244, 243, 239, 0.14) 68%,
-          rgba(244, 243, 239, 0) 100%
-        ),
-        linear-gradient(
-          180deg,
-          rgba(244, 243, 239, 0.5) 0%,
-          rgba(244, 243, 239, 0) 26%,
-          rgba(244, 243, 239, 0.3) 100%
-        );
-    }
-
-    .splash-card {
-      border-color: rgba(255, 255, 255, 0.72);
-      background: rgba(255, 255, 255, 0.84);
-      -webkit-backdrop-filter: blur(18px) saturate(1.08);
-      backdrop-filter: blur(18px) saturate(1.08);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.9),
-        0 2px 6px rgba(17, 17, 17, 0.06),
-        0 60px 90px -56px rgba(17, 17, 17, 0.7);
+    .splash-photo img {
+      object-position: 50% 50%;
     }
   }
 
