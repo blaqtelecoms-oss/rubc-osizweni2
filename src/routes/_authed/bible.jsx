@@ -16,10 +16,12 @@ import { useAuth } from "@/lib/AuthContext";
 import { useList } from "@/lib/useList";
 import {
   DEFAULT_PASSAGE,
-  TRANSLATION_NAME,
+  TRANSLATION,
+  TRANSLATIONS,
   bookName,
   fetchBooks,
   fetchChapter,
+  translationName,
 } from "@/lib/bible";
 import { DEFAULT_COMMENTARY, fetchCommentaries, fetchCommentaryNotes } from "@/lib/studyBible";
 
@@ -56,6 +58,7 @@ function BiblePage() {
   const [chapterError, setChapterError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
 
+  const [translation, setTranslation] = useState(TRANSLATION);
   const [fontSize, setFontSize] = useState(19);
   const [rate, setRate] = useState(1);
   const [speaking, setSpeaking] = useState(false);
@@ -75,17 +78,19 @@ function BiblePage() {
   const chapterHighlights = highlights.items.filter(
     (h) => h.book === book && Number(h.chapter) === Number(chapter),
   );
+  const versionShort =
+    TRANSLATIONS.find((item) => item.id === translation)?.short || "KJV";
 
-  // The 66 books and their chapter counts.
+  // The books and their chapter counts for the chosen version.
   useEffect(() => {
     let alive = true;
-    fetchBooks()
+    fetchBooks(translation)
       .then((list) => alive && setBooks(list))
       .catch((error) => alive && setBooksError(error.message));
     return () => {
       alive = false;
     };
-  }, [reloadKey]);
+  }, [reloadKey, translation]);
 
   // The commentaries the Free Use Bible API offers.
   useEffect(() => {
@@ -104,7 +109,7 @@ function BiblePage() {
     setChapterState("loading");
     setChapterError(null);
     setVerses([]);
-    fetchChapter(book, chapter)
+    fetchChapter(book, chapter, translation)
       .then((list) => {
         if (!alive) return;
         setVerses(list);
@@ -118,7 +123,7 @@ function BiblePage() {
     return () => {
       alive = false;
     };
-  }, [book, chapter, reloadKey]);
+  }, [book, chapter, reloadKey, translation]);
 
   // The chosen commentary for the same chapter.
   useEffect(() => {
@@ -283,7 +288,7 @@ function BiblePage() {
         await supabaseData.entities.BibleHighlight.delete(existing.id);
       } else {
         await supabaseData.entities.BibleHighlight.create({
-          translation: "KJV",
+          translation: versionShort,
           book,
           chapter: Number(chapter),
           verse: verseNumber,
@@ -393,7 +398,7 @@ function BiblePage() {
           <div className="mb-3 flex items-end gap-2">
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-mu">
-                Study Bible · {TRANSLATION_NAME}
+                Study Bible · {translationName(translation)}
               </p>
               <h1 className="gold-title h-display truncate text-[38px] leading-none lg:text-[46px]">
                 {bookName(books, book)} {chapter}
@@ -454,24 +459,22 @@ function BiblePage() {
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              disabled={!prevChapter}
-              onClick={() => prevChapter && goToChapter(prevChapter.book, prevChapter.chapter)}
-              className="icon-btn disabled:opacity-40"
-              aria-label="Previous chapter"
+            <label className="sr-only" htmlFor="bible-version">
+              Bible version
+            </label>
+            <select
+              id="bible-version"
+              value={translation}
+              onChange={(e) => setTranslation(e.target.value)}
+              title={translationName(translation)}
+              className="ph-input w-[86px] flex-none py-2.5 text-center text-[12px] font-semibold uppercase tracking-[0.06em]"
             >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              disabled={!nextChapter}
-              onClick={() => nextChapter && goToChapter(nextChapter.book, nextChapter.chapter)}
-              className="icon-btn disabled:opacity-40"
-              aria-label="Next chapter"
-            >
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
+              {TRANSLATIONS.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.short}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -644,23 +647,41 @@ function BiblePage() {
         </aside>
       </div>
 
-      <div className="mt-4 flex items-center justify-between lg:hidden">
-        <button
-          type="button"
-          disabled={!prevChapter}
-          onClick={() => prevChapter && goToChapter(prevChapter.book, prevChapter.chapter)}
-          className="pill-btn disabled:opacity-40"
+      <div className="mt-5">
+        <div
+          className="mb-3 h-1.5 w-full overflow-hidden rounded-full bg-[var(--line-soft)]"
+          role="progressbar"
+          aria-valuenow={chapter}
+          aria-valuemin={1}
+          aria-valuemax={chapterCount || chapter}
+          aria-label="Chapter progress"
         >
-          <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Previous
-        </button>
-        <button
-          type="button"
-          disabled={!nextChapter}
-          onClick={() => nextChapter && goToChapter(nextChapter.book, nextChapter.chapter)}
-          className="pill-btn disabled:opacity-40"
-        >
-          Next <ChevronRight className="h-4 w-4" aria-hidden="true" />
-        </button>
+          <span
+            className="block h-full rounded-full bg-[#ff6600] transition-[width] duration-300"
+            style={{ width: `${chapterCount ? (chapter / chapterCount) * 100 : 0}%` }}
+          />
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            disabled={!prevChapter}
+            onClick={() => prevChapter && goToChapter(prevChapter.book, prevChapter.chapter)}
+            className="pill-btn disabled:opacity-40"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Previous
+          </button>
+          <span className="text-center text-[10px] font-semibold uppercase leading-relaxed tracking-[0.16em] text-mu">
+            Chapter {chapter} of {chapterCount || "—"}
+          </span>
+          <button
+            type="button"
+            disabled={!nextChapter}
+            onClick={() => nextChapter && goToChapter(nextChapter.book, nextChapter.chapter)}
+            className="pill-btn disabled:opacity-40"
+          >
+            Next <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       {highlights.error ? (
@@ -680,7 +701,7 @@ function BiblePage() {
 
       <p className="mt-4 flex items-center gap-2 text-[10.5px] text-mu">
         <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-        {TRANSLATION_NAME}, public domain. Tap a verse number to highlight it.
+        {translationName(translation)}, public domain. Tap a verse number to highlight it.
       </p>
     </div>
   );
