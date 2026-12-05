@@ -12,16 +12,12 @@ import { useAuth } from "@/lib/AuthContext";
 import { displayName, firstName, useMemberProfile } from "@/lib/memberProfile";
 import { useList } from "@/lib/useList";
 import { greeting, isWeekly, nextOccurrence } from "@/lib/format";
+import { dailyVerseFor, verseLocation } from "@/lib/dailyVerse";
 
 export const Route = createFileRoute("/_authed/home")({
   head: () => ({ meta: [{ title: "Home — Rise-Up Bible Church" }] }),
   component: MemberHome
 });
-
-const FALLBACK_VERSE = {
-  reference: "Psalm 119:105",
-  text: "Thy word is a lamp unto my feet, and a light unto my path."
-};
 
 function MemberHome() {
   const { user } = useAuth();
@@ -46,11 +42,11 @@ function MemberHome() {
   const notes = useList("Note", { type: "text" }, { sort: "-updated_date", limit: 50 });
 
   const todayIso = new Date().toISOString().slice(0, 10);
-  const verse =
-  verses.items.find((v) => v.date === todayIso) ||
-  verses.items.find((v) => v.date && v.date < todayIso) ||
-  verses.items[0] ||
-  FALLBACK_VERSE;
+  const storedVerse = verses.items.find((v) => v.date === todayIso);
+  // A verse stored for today wins; otherwise the list rotates with the calendar day.
+  const verse = storedVerse ?
+  { ...storedVerse, ...(verseLocation(storedVerse) || {}) } :
+  dailyVerseFor(new Date());
 
   const upcoming = useMemo(() => {
     const now = new Date();
@@ -80,8 +76,13 @@ function MemberHome() {
   }, [query, library.items, events.items, notes.items]);
 
   const openVerse = () => {
-    const [book, chapter] = verse.reference.replace("Psalm ", "Psalms ").split(":");
-    navigate({ to: "/bible", search: { book, chapter: Number(chapter) || 119 } });
+    const location = verseLocation(verse);
+    navigate({
+      to: "/bible",
+      search: location ?
+      { book: location.book, chapter: location.chapter, verse: location.verse } :
+      { book: "PSA", chapter: 119 }
+    });
   };
 
   return (

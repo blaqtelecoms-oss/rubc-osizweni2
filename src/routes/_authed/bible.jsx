@@ -27,6 +27,7 @@ export const Route = createFileRoute("/_authed/bible")({
   validateSearch: (search) => ({
     book: typeof search.book === "string" ? search.book : undefined,
     chapter: search.chapter ? Number(search.chapter) : undefined,
+    verse: search.verse ? Number(search.verse) : undefined,
   }),
   head: () => ({ meta: [{ title: "Study Bible — Rise-Up Bible Church" }] }),
   component: BiblePage,
@@ -59,6 +60,7 @@ function BiblePage() {
   const [rate, setRate] = useState(1);
   const [speaking, setSpeaking] = useState(false);
   const [speakingVerse, setSpeakingVerse] = useState(null);
+  const [flashVerse, setFlashVerse] = useState(null);
 
   const [commentaries, setCommentaries] = useState([]);
   const [commentaryId, setCommentaryId] = useState(DEFAULT_COMMENTARY);
@@ -138,6 +140,22 @@ function BiblePage() {
       alive = false;
     };
   }, [commentaryId, book, chapter]);
+
+  // A link from the verse of the day lands on the verse itself.
+  useEffect(() => {
+    if (chapterState !== "ready") return;
+    const target = search.verse ? verses.find((v) => v.n === Number(search.verse)) : null;
+    if (!target) {
+      setFlashVerse(null);
+      return;
+    }
+    setFlashVerse(target.n);
+    document
+      .querySelector(`[data-verse="${target.n}"]`)
+      ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const timer = setTimeout(() => setFlashVerse(null), 3200);
+    return () => clearTimeout(timer);
+  }, [chapterState, verses, search.verse]);
 
   // Remember the last chapter read.
   useEffect(() => {
@@ -273,30 +291,6 @@ function BiblePage() {
     commentaries.find((c) => c.id === commentaryId)?.name || "Commentary";
   const noteCount = useMemo(() => Object.keys(notes).length, [notes]);
 
-  const chapterPicker = (wrap) => (
-    <div
-      className={
-        wrap
-          ? "grid max-h-[240px] grid-cols-6 gap-1 overflow-y-auto pr-1"
-          : "no-scrollbar -mx-[18px] flex gap-1.5 overflow-x-auto px-[18px] pb-1"
-      }
-    >
-      {Array.from({ length: chapterCount }, (_, i) => i + 1).map((c) => (
-        <button
-          key={c}
-          type="button"
-          data-on={Number(chapter) === c}
-          className="chip !px-2.5"
-          onClick={() => goToChapter(book, c)}
-          aria-pressed={Number(chapter) === c}
-          aria-label={`Chapter ${c}`}
-        >
-          {c}
-        </button>
-      ))}
-    </div>
-  );
-
   const reader = (
     <div className="tts mt-1 flex items-center gap-3 rounded-full border border-[var(--line)] bg-[var(--surface)] py-2 pl-4 pr-2" style={{ marginTop: 12 }}>
       <div className="min-w-0 flex-1">
@@ -382,6 +376,22 @@ function BiblePage() {
                 <option value={book}>Loading…</option>
               )}
             </select>
+            <label className="sr-only" htmlFor="bible-chapter">
+              Chapter
+            </label>
+            <select
+              id="bible-chapter"
+              value={chapter}
+              onChange={(e) => goToChapter(book, Number(e.target.value))}
+              className="ph-input max-w-[132px] py-2.5 text-[12px]"
+              disabled={!chapterCount}
+            >
+              {Array.from({ length: chapterCount }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  Chapter {n}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               disabled={!prevChapter}
@@ -433,7 +443,6 @@ function BiblePage() {
             </button>
           </div>
 
-          <div className="lg:hidden">{chapterPicker(false)}</div>
           <div className="lg:hidden">{reader}</div>
 
           <div className="ivory-page mt-3" style={{ fontSize: `${fontSize}px` }}>
@@ -460,13 +469,16 @@ function BiblePage() {
                 return (
                   <div key={v.n} className="mb-2">
                     <p
+                      data-verse={v.n}
                       className="cursor-pointer rounded-[8px] px-1.5 py-0.5 leading-[1.7] transition-colors"
                       style={{
                         background: isHighlighted
                           ? "rgba(224,173,85,0.38)"
-                          : speakingVerse === v.n
-                            ? "rgba(168,112,29,0.18)"
-                            : "transparent",
+                          : flashVerse === v.n
+                            ? "rgba(224,173,85,0.30)"
+                            : speakingVerse === v.n
+                              ? "rgba(168,112,29,0.18)"
+                              : "transparent",
                       }}
                     >
                       <button
@@ -515,8 +527,6 @@ function BiblePage() {
         {/* Desktop right panel */}
         <aside className="mt-6 hidden self-start lg:sticky lg:top-6 lg:mt-0 lg:block">
           <div className="glass p-4">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-mu">Chapters</p>
-            {chapterPicker(true)}
             {reader}
             <div className="mt-4 flex items-center justify-between rounded-[16px] border border-[var(--ln)] px-3 py-2.5">
               <span className="text-[12px] text-cream">Text size</span>
