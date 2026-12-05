@@ -136,6 +136,43 @@ export function parseThmlSections(xml, workSlug, sections) {
   return output;
 }
 
+function sectionTextLength(html) {
+  return String(html || "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim().length;
+}
+
+const MIN_SECTION_CHARS = 200;
+
+// A division that only holds a title page, preface or index reads as an empty
+// chapter, so it never becomes a section.
+const FRONT_MATTER =
+  /^(title|title page|copyright|contents|table of contents|preface|foreword|introduction|dedication|acknowledg|abbreviations|bibliograph|index|errata|list of|note on the text)/i;
+
+/**
+ * A work's top-level ThML divisions as reader sections. CCEL's own master file is
+ * the last source for a work that no open edition covers: its `div1` nodes are
+ * the work's books or chapters — for a reference work, its letter groups.
+ */
+export function thmlSections(xml, workSlug) {
+  const source = String(xml || "");
+  const rows = [];
+  for (const node of parseSectionTree(source)) {
+    const title = String(node.title || "").trim();
+    if (!node.id || !title || FRONT_MATTER.test(title)) continue;
+    const html = thmlToHtml(ownContent(source, node), title);
+    if (sectionTextLength(html) < MIN_SECTION_CHARS) continue;
+    rows.push({
+      section_slug: `${workSlug}.${node.id}`,
+      section_index: rows.length + 1,
+      title,
+      html_content: html,
+    });
+  }
+  return rows;
+}
+
 function normalizeHeading(line) {
   return String(line || "")
     .replace(/<[^>]*>/g, " ")

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parsePlainTextSections, parseThmlSections } from "./ccelStaticSections.mjs";
+import {
+  parsePlainTextSections,
+  parseThmlSections,
+  thmlSections,
+} from "./ccelStaticSections.mjs";
 
 test("ThML section IDs map to catalogue slugs without including child sections", () => {
   const sections = [
@@ -44,4 +48,24 @@ Second chapter text.`;
   assert.match(parsed.get("sample.i"), /First chapter text/);
   assert.doesNotMatch(parsed.get("sample.i"), /Second chapter text/);
   assert.match(parsed.get("sample.ii"), /Second chapter text/);
+});
+
+test("ThML divisions become sections and front matter is skipped", () => {
+  const body = `<p>${"Word ".repeat(60)}</p>`;
+  const xml = `
+    <div1 id="i" title="TITLE">${body}</div1>
+    <div1 id="ii" title="PREFACE">${body}</div1>
+    <div1 id="v" title="A">${body}</div1>
+    <div1 id="vi" title="B.">${body}</div1>`;
+
+  const rows = thmlSections(xml, "dictionarybible");
+
+  assert.deepEqual(
+    rows.map((row) => [row.section_slug, row.title, row.section_index]),
+    [
+      ["dictionarybible.v", "A", 1],
+      ["dictionarybible.vi", "B.", 2],
+    ],
+  );
+  assert.match(rows[0].html_content, /<h3>A<\/h3>/);
 });

@@ -34,6 +34,11 @@ Remembered-device bypass is not supported by this Supabase MFA flow.
   - **Project Gutenberg** first — a curated edition for the featured classics,
     then a scored title/author search for other works.
   - **Internet Archive** as a fallback when Gutenberg has no confident match.
+  - **CCEL's own static ThML file** (`https://ccel.org/ccel/<author>/<work>.xml`)
+    last, for a work no open edition covers. Its top-level divisions become the
+    chapters — a reference work such as a dictionary gets one section per letter
+    group. This is the static archive file, not the CCEL reader endpoint that
+    answers automated requests with HTTP 403.
 
   Each work's text is cleaned (licence wrapper removed), split at chapter/book
   headings (or into readable parts for continuous prose), sanitized, and stored

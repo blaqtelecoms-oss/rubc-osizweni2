@@ -5,7 +5,9 @@
  * call CCEL (which answers automated requests for uncached chapters with HTTP
  * 403). This script resolves each catalogue work to a public-domain text from an
  * open Christian source — Project Gutenberg first, Internet Archive second — and
- * stores its chapters in that table.
+ * stores its chapters in that table. A work with no open edition falls back to
+ * CCEL's own static ThML file (`https://ccel.org/ccel/<author>/<work>.xml`),
+ * whose top-level divisions become the chapters.
  *
  * Only `source = 'ccel'` catalogue rows are touched; church uploads are never
  * read or written. Each work is committed on its own, and a work that already
@@ -43,9 +45,11 @@ import { sanitizeCcelHtml } from "../../src/lib/ccelHtml.js";
 import {
   SourceError,
   buildSectionRows,
+  fetchWithRetry,
   loadOpenText,
   splitIntoChapters,
 } from "./openChristianText.mjs";
+import { thmlSections } from "./ccelStaticSections.mjs";
 
 const DEFAULT_DELAY_MS = 800;
 const DEFAULT_BATCH_SIZE = 10;
@@ -53,6 +57,8 @@ const DEFAULT_REQUEST_DELAY_MS = 300;
 const DEFAULT_RETRIES = 3;
 const INSERT_BATCH = 10;
 const MIN_CHAPTER_CHARS = 100;
+// CCEL's own ThML master file for a work, served from its static archive.
+const STATIC_BASE = "https://ccel.org/ccel";
 
 const POPULAR_BOOKS = [
   "kempis/imitation",
@@ -250,25 +256,67 @@ function chaptersFor(book, openText) {
   return buildSectionRows(book.work_slug, chapters);
 }
 
-async function importBook(book) {
-  const openText = await loadOpenText(book, requestOptions);
-  const rows = chaptersFor(book, openText).filter((row) => textLength(row.html_content) > 0);
+/**
+ * CCEL's own ThML master file as chapters, for a work no open edition covers.
+ * The file is static (not the CCEL reader endpoint that answers automated
+ * requests with HTTP 403), and its top-level divisions are the work's chapters —
+ * or, for a reference work, its letter groups.
+ */
+async function loadStaticSections(book, requestOptions) {
+  const url = `${STATIC_BASE}/${book.author_slug}/${book.work_slug}.xml`;
+  const response = await fetchWithRetry(url, { timeout: 120000, ...requestOptions });
+  const rows = thmlSections(await response.text(), book.work_slug);
   if (!rows.length) {
-    throw new SourceError(`No readable text in ${openText.source}.`, {
-      url: openText.url,
+    throw new SourceError(`No readable chapters in ${url}.`, {
+      url,
       reason: "parsed text is empty (no chapters with content)",
     });
   }
+  return { rows, source: "CCEL static archive", url };
+}
+
+async function importBook(book) {
+  let rows = [];
+  let source = "";
+  let url = "";
+
+  try {
+    const openText = await loadOpenText(book, requestOptions);
+    rows = chaptersFor(book, openText).filter((row) => textLength(row.html_content) > 0);
+    source = openText.source;
+    url = openText.url;
+    if (!rows.length) {
+      throw new SourceError(`No readable text in ${openText.source}.`, {
+        url,
+        reason: "parsed text is empty (no chapters with content)",
+      });
+    }
+  } catch (error) {
+    // No open edition, or one with no readable text: fall back to CCEL's static
+    // archive file so the work still opens in the reader.
+    try {
+      const staticWork = await loadStaticSections(book, requestOptions);
+      rows = staticWork.rows;
+      source = staticWork.source;
+      url = staticWork.url;
+    } catch (staticError) {
+      throw new SourceError(`${error.message} No CCEL archive file either: ${staticError.message}`, {
+        url: error.url,
+        status: error.status,
+        reason: error.reason,
+      });
+    }
+  }
 
   if (dryRun) {
-    return { chapters: rows.length, source: openText.source, url: openText.url };
+    return { chapters: rows.length, source, url };
   }
 
   await deleteStoredSections(book.id);
   try {
     const saved = await storeSections(book.id, rows);
-    await markImported(book, openText.source, rows);
-    return { chapters: saved, source: openText.source, url: openText.url };
+    await markImported(book, source, rows);
+    return { chapters: saved, source, url };
   } catch (error) {
     // Never leave a half-written work behind: it would render blank chapters.
     await deleteStoredSections(book.id).catch(() => {});
