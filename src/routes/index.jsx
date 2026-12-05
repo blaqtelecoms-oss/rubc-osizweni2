@@ -1,45 +1,66 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Lock, Mail, ShieldCheck } from "lucide-react";
 import { Backdrop } from "@/components/brand/Backdrop";
 import Logo from "@/components/brand/Logo";
-import SwipeToStart from "@/components/brand/SwipeToStart";
 import { useAuth } from "@/lib/AuthContext";
+import { loginWithMfa } from "@/lib/authMfaFlow";
 
 const SERVICE_PHOTO = "/brand/welcome-service.jpg";
+
+const VALUES = ["Unity", "Respect", "Excellence", "Integrity", "Reading the Bible"];
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Rise-Up Bible Church" },
+      { title: "Rise-Up Bible Church — Members sign in" },
       {
         name: "description",
         content:
-          "Read the Word aloud, watch sermons, keep notes, follow events and give — raising the Lord's Army for the end-time harvest.",
+          "Rise-Up Bible Church, Osizweni — raising the Lord's Army for the end-time harvest. Sign in for the Word, sermons, notes, events and giving.",
       },
     ],
   }),
-  component: SplashPage,
+  component: WelcomePage,
 });
 
-function SplashPage() {
+function WelcomePage() {
   const navigate = useNavigate();
-  const { user, isAuthenticated, isLoadingAuth } = useAuth();
+  const { isAuthenticated, isLoadingAuth } = useAuth();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  // Signed-in visitors go straight to their portal.
+  // Signed-in members go straight to their portal.
   useEffect(() => {
     if (isLoadingAuth || !isAuthenticated) return;
     navigate({ to: "/home", replace: true });
-  }, [isAuthenticated, isLoadingAuth, user, navigate]);
+  }, [isAuthenticated, isLoadingAuth, navigate]);
 
-  const start = () => navigate({ to: "/portal" });
+  async function submit(e) {
+    e.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      const result = await loginWithMfa(email.trim(), password);
+      if (result?.access_token) {
+        window.location.href = "/home";
+        return;
+      }
+      window.location.href = `/mfa?returnTo=${encodeURIComponent("/home")}`;
+    } catch (signInError) {
+      setError(signInError?.message || "Invalid email or password");
+      setBusy(false);
+    }
+  }
 
   return (
-    <main className="relative min-h-[100dvh] w-full overflow-hidden">
+    <main className="relative flex min-h-[100dvh] w-full flex-col overflow-hidden">
       <Backdrop />
 
-      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-6xl flex-col px-6 pb-8 pt-[max(28px,env(safe-area-inset-top))] lg:grid lg:grid-cols-2 lg:items-center lg:gap-16 lg:px-10 lg:pb-16">
-        <div className="flex flex-1 flex-col justify-end lg:justify-center lg:py-16">
+      <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col px-6 pt-[max(28px,env(safe-area-inset-top))] lg:grid lg:grid-cols-[1.02fr_0.98fr] lg:items-center lg:gap-16 lg:px-10 lg:py-16">
+        <div className="flex flex-1 flex-col justify-end lg:justify-center">
           <div className="mb-7 flex items-center gap-3.5">
             <Logo size={76} />
           </div>
@@ -48,26 +69,32 @@ function SplashPage() {
             <span className="h-px w-7 bg-[var(--brand)]" aria-hidden="true" />
             Raising the Lord&rsquo;s Army
           </p>
-          <h1 className="gold-title h-display max-w-[16ch] text-[34px] sm:text-[40px] lg:text-[54px]">
-            Your church family, always within reach.
+          <h1 className="gold-title h-display max-w-[18ch] text-[34px] sm:text-[40px] lg:text-[52px]">
+            Welcome home to Rise-Up Bible Church.
           </h1>
           <p className="mt-4 max-w-md text-[13px] leading-relaxed text-mu lg:text-[15px]">
-            Preaching, teaching and small-group discipleship — the Word, sermons, notes, events
-            and giving, all in one place.
+            A house of prayer in Osizweni, Newcastle, connecting and equipping believers for the
+            effective work of ministry — through preaching, teaching and small-group discipleship,
+            so that together we reach the unsaved with the good news.
+          </p>
+          <p className="mt-3 max-w-md font-serifd text-[15px] leading-snug text-[var(--brand)] lg:text-[17px]">
+            Our vision: raising the Lord&rsquo;s Army for the end-time harvest.
           </p>
 
-          <div className="mt-9 hidden items-center gap-3 lg:flex">
-            <button type="button" onClick={start} className="btn-primary !w-auto px-8">
-              Get started
-            </button>
-            <Link
-              to="/login"
-              className="pill-btn h-[48px] px-6 no-underline"
-              aria-label="Go to sign in"
-            >
-              Sign in <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </div>
+          <ul className="mt-5 flex max-w-md flex-wrap gap-1.5" aria-label="Our values">
+            {VALUES.map((value) => (
+              <li
+                key={value}
+                className="rounded-full border border-[var(--line)] bg-white/60 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-mu"
+              >
+                {value}
+              </li>
+            ))}
+          </ul>
+
+          <p className="mt-6 hidden text-[11.5px] leading-relaxed text-mu lg:block">
+            Ob63 St, Osizweni A, Newcastle, 2952 · 076 255 0626 · admin@rubcosizweni.org
+          </p>
         </div>
 
         <div className="mt-7 lg:mt-0">
@@ -79,21 +106,113 @@ function SplashPage() {
           </div>
 
           <div className="splash-card -mt-10 p-5 lg:-mt-16 lg:p-7">
-            <p className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-mu">
+            <p className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-mu">
               <span
                 className="h-1.5 w-1.5 rounded-full bg-[var(--brand-strong)]"
                 aria-hidden="true"
               />
-              Welcome home
+              Members
             </p>
-            <p className="mb-5 font-serifd text-[22px] leading-snug text-cream lg:text-[26px]">
-              Two doors, one family — the members’ companion and the church office.
+            <p className="mb-4 font-serifd text-[22px] leading-snug text-ink lg:text-[26px]">
+              Sign in to your church family.
             </p>
-            <SwipeToStart onComplete={start} />
-            <p className="mt-4 border-t border-[var(--line-soft)] pt-3.5 text-[11px] text-mu">
+
+            {error ? (
+              <p
+                role="alert"
+                className="mb-3 rounded-[10px] bg-[rgba(194,65,12,0.1)] px-3 py-2 text-[12px] text-[var(--brand)]"
+              >
+                {error}
+              </p>
+            ) : null}
+
+            <form onSubmit={submit} className="space-y-3">
+              <div>
+                <label htmlFor="welcome-email" className="mb-1.5 block text-[11px] text-mu">
+                  Email
+                </label>
+                <div className="relative">
+                  <Mail
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mu"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="welcome-email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="ph-input pl-10"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label htmlFor="welcome-password" className="text-[11px] text-mu">
+                    Password
+                  </label>
+                  <Link
+                    to="/forgot-password"
+                    className="text-[11px] text-[var(--brand)] no-underline hover:underline"
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
+                <div className="relative">
+                  <Lock
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mu"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="welcome-password"
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="ph-input pl-10"
+                    required
+                  />
+                </div>
+              </div>
+
+              <button type="submit" disabled={busy} className="btn-primary">
+                {busy ? "Signing in…" : "Sign in"}
+              </button>
+            </form>
+
+            <p className="mt-4 text-center text-[11.5px] text-mu">
+              New to the church?{" "}
+              <Link to="/register" className="text-[var(--brand)] no-underline hover:underline">
+                Create a member account
+              </Link>
+            </p>
+            <p className="mt-3 border-t border-[var(--line-soft)] pt-3 text-[11px] text-mu">
               Psalm 119:105 · KJV
             </p>
           </div>
+        </div>
+      </div>
+
+      <div className="relative z-10 mt-8 w-full border-t border-[var(--line-soft)] bg-[rgba(255,255,255,0.35)]">
+        <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-3 px-6 py-5 sm:flex-row sm:justify-between lg:px-10">
+          <p className="text-[10.5px] uppercase tracking-[0.18em] text-mu">
+            Rise-Up Bible Church · Osizweni, Newcastle
+          </p>
+          <Link
+            to="/admin"
+            className="group inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-white/70 px-4 py-2 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-mu no-underline transition-colors hover:border-[var(--brand)] hover:text-[var(--brand)]"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            Admin portal sign in
+            <ArrowRight
+              className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
+          </Link>
         </div>
       </div>
     </main>

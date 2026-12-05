@@ -1097,6 +1097,8 @@
     font-weight: 600;
     line-height: 1.2;
     letter-spacing: -0.01em;
+    /* The reader's cream/charcoal themes set the colour on the article. */
+    color: inherit;
   }
   .ccel-prose h1 {
     font-size: 1.45em;

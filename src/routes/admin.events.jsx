@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { CalendarRange, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarRange, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import PageTitle from "@/components/shell/PageTitle";
 import EmptyState from "@/components/shell/EmptyState";
@@ -14,6 +14,25 @@ export const Route = createFileRoute("/admin/events")({
 });
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
+const WEEKDAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+
+/** The next time a weekly gathering falls on `weekday` (0 = Sunday) at `time`. */
+function nextWeekdayAt(weekday, time) {
+  const [hours, minutes] = String(time || "09:00").split(":").map(Number);
+  const now = new Date();
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes, 0, 0);
+  next.setDate(next.getDate() + ((weekday - next.getDay() + 7) % 7));
+  if (next.getTime() <= now.getTime()) next.setDate(next.getDate() + 7);
+  return next;
+}
 
 const toDateInput = (iso) => {
   if (!iso) return "";
@@ -55,9 +74,12 @@ function AdminEvents() {
     description: "",
     location: "",
     date: toDateInput(new Date().toISOString()),
+    weekday: new Date().getDay(),
     time: "09:00",
-    recurrence: "none"
+    recurrence: "none",
+    image_url: ""
   });
+  const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = async () => {
@@ -88,39 +110,67 @@ function AdminEvents() {
   }, [cursor]);
 
   const openCreate = (date) => {
+    const start = date || new Date();
     setEditingId(null);
     setForm({
       title: "",
       description: "",
       location: "",
-      date: date ? toDateInput(date.toISOString()) : toDateInput(new Date().toISOString()),
+      date: toDateInput(start.toISOString()),
+      weekday: start.getDay(),
       time: "09:00",
-      recurrence: "none"
+      recurrence: "none",
+      image_url: ""
     });
     setOpen(true);
   };
 
   const openEdit = (event) => {
+    const start = new Date(event.starts_at);
     setEditingId(event.id);
     setForm({
       title: event.title || "",
       description: event.description || "",
       location: event.location || "",
       date: toDateInput(event.starts_at),
+      weekday: Number.isNaN(start.getTime()) ? new Date().getDay() : start.getDay(),
       time: toTimeInput(event.starts_at),
-      recurrence: event.recurrence || "none"
+      recurrence: event.recurrence || "none",
+      image_url: event.image_url || ""
     });
     setOpen(true);
   };
 
+  const uploadImage = async (file) => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      const { file_url } = await supabaseData.integrations.Core.UploadFile({ file });
+      setForm((current) => ({ ...current, image_url: file_url }));
+      toast("Feature image uploaded");
+    } catch {
+      toast("The image couldn’t be uploaded.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const save = async (e) => {
     e.preventDefault();
-    if (!form.title.trim() || !form.date) {
-      toast("Add a title and date.");
+    const weekly = form.recurrence === "weekly";
+    if (!form.title.trim()) {
+      toast("Add a title.");
+      return;
+    }
+    if (!weekly && !form.date) {
+      toast("Choose the date of the event.");
       return;
     }
     setBusy(true);
-    const startsAt = new Date(`${form.date}T${form.time || "09:00"}:00`);
+    // A weekly gathering repeats on its weekday, so only the day and time are set.
+    const startsAt = weekly
+      ? nextWeekdayAt(Number(form.weekday), form.time)
+      : new Date(`${form.date}T${form.time || "09:00"}:00`);
     const endsAt = new Date(startsAt.getTime() + 90 * 60000);
     const payload = {
       title: form.title.trim(),
@@ -128,7 +178,8 @@ function AdminEvents() {
       location: form.location.trim(),
       starts_at: startsAt.toISOString(),
       ends_at: endsAt.toISOString(),
-      recurrence: form.recurrence
+      recurrence: form.recurrence,
+      image_url: form.image_url.trim() || null
     };
     try {
       if (editingId) {
@@ -271,11 +322,19 @@ function AdminEvents() {
           <div className="space-y-2.5">
               {events.map((event) =>
             <div key={event.id} className="glass-row">
+                  {event.image_url ?
+              <img
+                src={event.image_url}
+                alt=""
+                className="h-11 w-11 flex-none rounded-[12px] border border-[var(--line)] object-cover" /> :
+              null}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[12.5px] font-semibold text-[hsl(var(--foreground))]">{event.title}</p>
                     <p className="truncate text-[11px] text-mu">
-                      {fmtDate(event.starts_at)} · {fmtTime(event.starts_at)}
-                      {event.recurrence === "weekly" ? " · weekly" : ""}
+                      {event.recurrence === "weekly" ?
+                  `Every ${WEEKDAY_NAMES[new Date(event.starts_at).getDay()]}` :
+                  fmtDate(event.starts_at)}{" · "}
+                      {fmtTime(event.starts_at)}
                     </p>
                   </div>
                   <button
@@ -319,12 +378,45 @@ function AdminEvents() {
               required />
             
           </div>
+          <div>
+            <label htmlFor="event-recurrence" className="mb-1.5 block text-[11px] text-mu">
+              Repeats
+            </label>
+            <select
+              id="event-recurrence"
+              value={form.recurrence}
+              onChange={(e) => setForm({ ...form, recurrence: e.target.value })}
+              className="ph-input">
+              
+              <option value="none">One-off event</option>
+              <option value="weekly">Every week</option>
+            </select>
+          </div>
           <div className="grid grid-cols-2 gap-2">
+            {form.recurrence === "weekly" ?
             <div>
-              <label htmlFor="event-date" className="mb-1.5 block text-[11px] text-mu">
-                Date
-              </label>
-              <input
+                <label htmlFor="event-weekday" className="mb-1.5 block text-[11px] text-mu">
+                  Day of the week
+                </label>
+                <select
+                id="event-weekday"
+                value={form.weekday}
+                onChange={(e) => setForm({ ...form, weekday: Number(e.target.value) })}
+                className="ph-input">
+                
+                  {WEEKDAY_NAMES.map((name, index) =>
+                <option key={name} value={index}>
+                      {name}
+                    </option>
+                )}
+                </select>
+              </div> :
+
+            <div>
+                <label htmlFor="event-date" className="mb-1.5 block text-[11px] text-mu">
+                  Date
+                </label>
+                <input
                 id="event-date"
                 type="date"
                 value={form.date}
@@ -332,7 +424,8 @@ function AdminEvents() {
                 className="ph-input"
                 required />
               
-            </div>
+              </div>
+            }
             <div>
               <label htmlFor="event-time" className="mb-1.5 block text-[11px] text-mu">
                 Time
@@ -371,20 +464,38 @@ function AdminEvents() {
             
           </div>
           <div>
-            <label htmlFor="event-recurrence" className="mb-1.5 block text-[11px] text-mu">
-              Recurrence
-            </label>
-            <select
-              id="event-recurrence"
-              value={form.recurrence}
-              onChange={(e) => setForm({ ...form, recurrence: e.target.value })}
-              className="ph-input">
+            <span className="mb-1.5 block text-[11px] text-mu">Feature image (optional)</span>
+            {form.image_url ?
+            <div className="relative mb-2 overflow-hidden rounded-[14px] border border-[var(--line)]">
+                <img
+                src={form.image_url}
+                alt="Event feature preview"
+                className="h-36 w-full object-cover" />
               
-              <option value="none">One-off</option>
-              <option value="weekly">Every week</option>
-            </select>
+                <button
+                type="button"
+                onClick={() => setForm({ ...form, image_url: "" })}
+                className="absolute right-2 top-2 rounded-full bg-[rgba(17,17,17,0.72)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-white">
+                
+                  Remove
+                </button>
+              </div> :
+            null}
+            <label className="pill-btn w-full cursor-pointer">
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              {uploading ? "Uploading…" : form.image_url ? "Replace image" : "Upload a feature image"}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  uploadImage(e.target.files?.[0]);
+                  e.target.value = "";
+                }} />
+              
+            </label>
           </div>
-          <button type="submit" disabled={busy} className="btn-primary">
+          <button type="submit" disabled={busy || uploading} className="btn-primary">
             {busy ? "Saving…" : editingId ? "Save event" : "Add to calendar"}
           </button>
           <p className="text-[10.5px] leading-relaxed text-mu">
