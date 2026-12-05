@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CalendarDays, Heart, PlayCircle, UserRound } from "lucide-react";
 import IndexRow from "@/components/shell/IndexRow";
+import SignOutRow from "@/components/shell/SignOutRow";
 import UserAvatar from "@/components/member/UserAvatar";
 import { useAuth } from "@/lib/AuthContext";
 import { displayName, useMemberProfile } from "@/lib/memberProfile";
@@ -44,7 +45,7 @@ const GROUPS = [
 ];
 
 function MorePage() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const { profile } = useMemberProfile();
   const name = displayName(profile, user);
 
@@ -108,6 +109,16 @@ function MorePage() {
           </div>
         </section>
       ))}
+
+      <section className="mt-8">
+        <div className="mb-1 flex items-baseline gap-3">
+          <span className="text-[9px] font-semibold uppercase tracking-[0.28em] text-mu">
+            Session
+          </span>
+          <span className="h-px flex-1 bg-[var(--line)]" aria-hidden="true" />
+        </div>
+        <SignOutRow onSignOut={() => logout("/portal")} />
+      </section>
     </div>
   );
 }

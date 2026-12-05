@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import {
   ArrowUpRight,
   BarChart3,
+  Bell,
   BookOpen,
   CalendarDays,
   CalendarRange,
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 import { Backdrop } from "@/components/brand/Backdrop";
 import Logo from "@/components/brand/Logo";
+import MemberHeaderActions from "@/components/member/MemberHeaderActions";
 import UserAvatar from "@/components/member/UserAvatar";
 import { useAuth } from "@/lib/AuthContext";
 import { displayName, useMemberProfile } from "@/lib/memberProfile";
@@ -44,6 +46,7 @@ const ADMIN_NAV = [
   { to: "/admin/media", label: "Media", icon: Video },
   { to: "/admin/events", label: "Events calendar", icon: CalendarRange },
   { to: "/admin/finance", label: "Finance", icon: BarChart3 },
+  { to: "/admin/notifications", label: "Notifications", icon: Bell },
 ];
 
 const MOBILE_MEMBER = [
@@ -58,16 +61,19 @@ const MOBILE_ADMIN = [
   { to: "/admin", label: "Home", icon: Home },
   { to: "/admin/members", label: "Members", icon: Users },
   { to: "/admin/library", label: "Library", icon: Library },
-  { to: "/admin/media", label: "Media", icon: Video },
   { to: "/admin/events", label: "Events", icon: CalendarRange },
-  { to: "/admin/finance", label: "Finance", icon: BarChart3 },
+  { to: "/admin/more", label: "More", icon: MoreHorizontal },
 ];
+
+// Admin pages that live behind the mobile More tab.
+const ADMIN_MORE_PATHS = ["/admin/more", "/admin/hero", "/admin/media", "/admin/finance", "/admin/notifications"];
 
 // One directory sync per session, even when React mounts the shell twice in dev.
 let profileSynced = null;
 
 function isActive(pathname, to) {
   if (to === "/admin") return pathname === "/admin";
+  if (to === "/admin/more") return ADMIN_MORE_PATHS.includes(pathname);
   if (to === "/more") return ["/more", "/events", "/watch", "/give", "/profile"].includes(pathname);
   return pathname === to || pathname.startsWith(`${to}/`);
 }
@@ -115,6 +121,8 @@ export default function AppShell({ children }) {
   const isAdminSection = pathname.startsWith("/admin");
   const hideTabs = pathname.startsWith("/notes/");
   const isOnboarding = pathname === "/onboarding";
+  // Home carries its own notification bell and profile icon in the greeting header.
+  const showHeaderActions = !isAdminSection && pathname !== "/home";
 
   // Onboarding is a focused first step: no navigation, just the form.
   if (isOnboarding) {
@@ -209,13 +217,26 @@ export default function AppShell({ children }) {
 
       <main className="relative z-10 md:pl-[78px] lg:pl-[268px]">
         <div className="mx-auto w-full max-w-[1180px] px-5 pb-[108px] pt-6 md:px-8 md:pb-14 lg:px-12 lg:pt-10">
-          <Link
-            to="/home"
-            aria-label="Rise-Up Bible Church home"
-            className="mb-5 flex w-full items-center justify-start gap-2.5 text-left no-underline md:hidden"
-          >
-            <Logo size={44} />
-          </Link>
+          {showHeaderActions ? (
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <Link
+                to="/home"
+                aria-label="Rise-Up Bible Church home"
+                className="flex items-center gap-2.5 text-left no-underline md:hidden"
+              >
+                <Logo size={44} />
+              </Link>
+              <MemberHeaderActions />
+            </div>
+          ) : (
+            <Link
+              to="/home"
+              aria-label="Rise-Up Bible Church home"
+              className="mb-5 flex w-full items-center justify-start gap-2.5 text-left no-underline md:hidden"
+            >
+              <Logo size={44} />
+            </Link>
+          )}
           {children}
         </div>
       </main>
