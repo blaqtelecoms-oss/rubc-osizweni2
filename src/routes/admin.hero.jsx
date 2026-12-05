@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Check, Sparkles } from "lucide-react";
+import { Check, GalleryVerticalEnd } from "lucide-react";
 import { toast } from "sonner";
 import PageTitle from "@/components/shell/PageTitle";
 import EmptyState from "@/components/shell/EmptyState";
@@ -117,7 +117,7 @@ function AdminHero() {
   if (state === "error") {
     return (
       <EmptyState
-        icon={Sparkles}
+        icon={GalleryVerticalEnd}
         title="The hero slides didn’t load"
         hint={error}
         action={

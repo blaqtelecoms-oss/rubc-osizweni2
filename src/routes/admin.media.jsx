@@ -169,7 +169,7 @@ function AdminMedia() {
             <div key={item.id} className="glass-row">
               <span className="h-[52px] w-[84px] flex-none overflow-hidden rounded-[10px] bg-gradient-to-br from-[#24211b] to-[#0f0e0c]">
                 {item.thumbnail_url ? (
-                  <img src={item.thumbnail_url} alt="" className="h-full w-full object-cover" />
+                  <img src={item.thumbnail_url} alt="" className="h-full w-full object-contain" />
                 ) : (
                   <span className="flex h-full w-full items-center justify-center">
                     <Video className="h-4 w-4 text-gold" aria-hidden="true" />

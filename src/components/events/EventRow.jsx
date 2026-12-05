@@ -10,7 +10,7 @@ export default function EventRow({ event, occurrence, reminderOn, onToggleRemind
       <img
         src={event.image_url}
         alt=""
-        className="h-11 w-11 flex-none rounded-[16px] border border-[var(--line)] object-cover" /> :
+        className="h-11 w-11 flex-none rounded-[16px] border border-[var(--line)] bg-[rgba(25,21,16,0.06)] object-contain" /> :
 
       <span className="avatar h-11 w-11 rounded-[16px] text-[11px]">
         {new Date(when).getDate()}

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import {
   ArrowUpRight,
   BarChart3,
@@ -7,6 +7,7 @@ import {
   BookOpen,
   CalendarDays,
   CalendarRange,
+  GalleryVerticalEnd,
   Heart,
   Home,
   Library,
@@ -14,7 +15,6 @@ import {
   MoreHorizontal,
   NotebookPen,
   PlayCircle,
-  Sparkles,
   UserRound,
   Users,
   Video,
@@ -40,7 +40,7 @@ const MEMBER_NAV = [
 
 const ADMIN_NAV = [
   { to: "/admin", label: "Dashboard", icon: Home },
-  { to: "/admin/hero", label: "Home hero", icon: Sparkles },
+  { to: "/admin/hero", label: "Home hero", icon: GalleryVerticalEnd },
   { to: "/admin/members", label: "Members", icon: Users },
   { to: "/admin/library", label: "Library", icon: Library },
   { to: "/admin/media", label: "Media", icon: Video },
@@ -117,7 +117,6 @@ export default function AppShell({ children }) {
     profileSynced ??= syncMyProfile().catch(() => {});
   }, [user?.id]);
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const isAdminSection = pathname.startsWith("/admin");
   const hideTabs = pathname.startsWith("/notes/");
   const isOnboarding = pathname === "/onboarding";
@@ -140,8 +139,7 @@ export default function AppShell({ children }) {
   const mobileNav = isAdminSection ? MOBILE_ADMIN : MOBILE_MEMBER;
 
   async function signOut() {
-    await logout("/portal");
-    navigate({ to: "/portal" });
+    await logout("/");
   }
 
   return (

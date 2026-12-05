@@ -65,8 +65,8 @@ function AdminLayout() {
         title="Church office"
         subtitle="Enter the office password to open the admin portal."
         footer={
-          <Link to="/portal" className="text-gold hover:underline">
-            Choose a different portal
+          <Link to="/" className="text-gold hover:underline">
+            Back to sign in
           </Link>
         }
       >

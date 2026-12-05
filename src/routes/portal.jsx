@@ -1,12 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { PortalPage } from "@/pages/PortalPage";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+// The portal chooser is retired: "/" is the single sign-in page for members and
+// the office. Old links and bookmarks land there instead of the old screen.
 export const Route = createFileRoute("/portal")({
-  head: () => ({
-    meta: [
-      { title: "Choose a portal — Rise-Up Bible Church" },
-      { name: "description", content: "Enter the members portal or the church office." },
-    ],
-  }),
-  component: PortalPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/", replace: true });
+  },
 });

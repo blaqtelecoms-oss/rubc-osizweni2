@@ -117,7 +117,7 @@ function MorePage() {
           </span>
           <span className="h-px flex-1 bg-[var(--line)]" aria-hidden="true" />
         </div>
-        <SignOutRow onSignOut={() => logout("/portal")} />
+        <SignOutRow onSignOut={() => logout("/")} />
       </section>
     </div>
   );

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BarChart3, Bell, Sparkles, Video } from "lucide-react";
+import { BarChart3, Bell, GalleryVerticalEnd, Video } from "lucide-react";
 import PageTitle from "@/components/shell/PageTitle";
 import IndexRow from "@/components/shell/IndexRow";
 import SignOutRow from "@/components/shell/SignOutRow";
@@ -18,7 +18,7 @@ const GROUPS = [
         to: "/admin/hero",
         label: "Home hero",
         copy: "Slides on the member home screen",
-        icon: Sparkles,
+        icon: GalleryVerticalEnd,
       },
       { to: "/admin/media", label: "Media", copy: "Sermons and service recordings", icon: Video },
     ],
@@ -81,7 +81,7 @@ function AdminMore() {
           </span>
           <span className="h-px flex-1 bg-[var(--line)]" aria-hidden="true" />
         </div>
-        <SignOutRow onSignOut={() => logout("/portal")} />
+        <SignOutRow onSignOut={() => logout("/")} />
       </section>
     </div>
   );

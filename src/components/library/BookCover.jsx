@@ -75,7 +75,7 @@ export default function BookCover({
           src={src}
           alt={`Cover of ${title}`}
           loading="lazy"
-          className={`h-full w-full object-cover ${imgClassName}`}
+          className={`h-full w-full object-contain ${imgClassName}`}
         />
       </div>
     );

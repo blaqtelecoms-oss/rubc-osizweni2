@@ -326,7 +326,7 @@ function AdminEvents() {
               <img
                 src={event.image_url}
                 alt=""
-                className="h-11 w-11 flex-none rounded-[12px] border border-[var(--line)] object-cover" /> :
+                className="h-11 w-11 flex-none rounded-[12px] border border-[var(--line)] bg-[rgba(25,21,16,0.06)] object-contain" /> :
               null}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[12.5px] font-semibold text-[hsl(var(--foreground))]">{event.title}</p>
@@ -470,7 +470,7 @@ function AdminEvents() {
                 <img
                 src={form.image_url}
                 alt="Event feature preview"
-                className="h-36 w-full object-cover" />
+                className="max-h-[360px] w-full object-contain" />
               
                 <button
                 type="button"

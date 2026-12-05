@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  BookMarked,
   BookOpen,
   ChevronLeft,
   ChevronRight,
   Library,
   Search,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import PageTitle from "@/components/shell/PageTitle";
@@ -277,8 +277,8 @@ function LibraryPage() {
       <div className="mb-4 flex gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] p-1">
         {[
           { id: "church", label: "Church resources", icon: Library },
-          { id: "classics", label: "Christian classics", icon: Sparkles },
-        ].map(({ id, label, icon: Icon }) => (
+          { id: "classics", label: "Christian classics", icon: BookMarked, accent: true },
+        ].map(({ id, label, icon: Icon, accent }) => (
           <button
             key={id}
             type="button"
@@ -290,7 +290,10 @@ function LibraryPage() {
                 : "text-[#7c7166] hover:text-[#1c1917]"
             }`}
           >
-            <Icon className="h-3.5 w-3.5 flex-none" aria-hidden="true" />
+            <Icon
+              className={`h-3.5 w-3.5 flex-none ${accent ? "text-[#c9a76b]" : ""}`}
+              aria-hidden="true"
+            />
             <span className="truncate">{label}</span>
           </button>
         ))}
