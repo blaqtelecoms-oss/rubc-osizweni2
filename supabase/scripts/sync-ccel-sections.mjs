@@ -8,8 +8,14 @@
  * stores its chapters in that table.
  *
  * Only `source = 'ccel'` catalogue rows are touched; church uploads are never
- * read or written. A work that has already been imported is skipped unless
- * --force is given, so the script is safe to re-run.
+ * read or written. Each work is committed on its own, and a work that already
+ * has `content_imported_at` is skipped unless --force is given, so a long sweep
+ * can be stopped and re-run to resume where it left off.
+ *
+ * Only chapters with real text are written, and a work whose import fails is
+ * cleared again, so broken or partial books never leave blank sections behind.
+ * The run ends with a per-book report of successes (with chapter counts) and
+ * failures (with the source URL, HTTP status and reason).
  *
  * Usage (from the repository root, with the app's Supabase credentials):
  *
@@ -20,18 +26,33 @@
  *   --book=<author_slug>/<work_slug>  only this work (repeatable)
  *   --all                             every available catalogue work
  *   --limit=<n>                       stop after n works
+ *   --batch-size=<n>                  works per batch (default: 10)
  *   --force                           re-import works already stored
  *   --delay-ms=<n>                    pause between works (default: 800)
+ *   --request-delay-ms=<n>            pause between upstream requests (default: 300)
+ *   --retries=<n>                     retries per transient request failure (default: 3)
+ *   --report=<path>                   also write the run report as JSON
  *   --dry-run                         resolve sources without writing anything
  */
 
 /* global process, console, fetch, setTimeout */
 
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import { sanitizeCcelHtml } from "../../src/lib/ccelHtml.js";
-import { buildSectionRows, loadOpenText, splitIntoChapters } from "./openChristianText.mjs";
+import {
+  SourceError,
+  buildSectionRows,
+  loadOpenText,
+  splitIntoChapters,
+} from "./openChristianText.mjs";
 
 const DEFAULT_DELAY_MS = 800;
+const DEFAULT_BATCH_SIZE = 10;
+const DEFAULT_REQUEST_DELAY_MS = 300;
+const DEFAULT_RETRIES = 3;
 const INSERT_BATCH = 10;
+const MIN_CHAPTER_CHARS = 100;
 
 const POPULAR_BOOKS = [
   "kempis/imitation",
@@ -69,19 +90,38 @@ const books = args.filter((arg) => arg.startsWith("--book=")).map((arg) => arg.s
 const allBooks = args.includes("--all");
 const force = args.includes("--force");
 const dryRun = args.includes("--dry-run");
-const limitArg = args.find((arg) => arg.startsWith("--limit="));
-const limit = limitArg ? Number(limitArg.slice(8)) : Infinity;
-const delayArg = args.find((arg) => arg.startsWith("--delay-ms="));
-const delayMs = delayArg ? Number(delayArg.slice(11)) : DEFAULT_DELAY_MS;
+const reportArg = args.find((arg) => arg.startsWith("--report="));
+const reportPath = reportArg ? reportArg.slice(9) : "";
+
+function numberArg(name, fallback) {
+  const arg = args.find((entry) => entry.startsWith(`--${name}=`));
+  return arg ? Number(arg.slice(name.length + 3)) : fallback;
+}
+
+const limit = numberArg("limit", Infinity);
+const batchSize = numberArg("batch-size", DEFAULT_BATCH_SIZE);
+const delayMs = numberArg("delay-ms", DEFAULT_DELAY_MS);
+const requestDelayMs = numberArg("request-delay-ms", DEFAULT_REQUEST_DELAY_MS);
+const retries = numberArg("retries", DEFAULT_RETRIES);
+
+const positive = (value) => Number.isInteger(value) && value >= 1;
+const nonNegative = (value) => Number.isInteger(value) && value >= 0;
 
 if (
-  (limitArg && (!Number.isInteger(limit) || limit < 1)) ||
-  !Number.isInteger(delayMs) ||
-  delayMs < 0
+  (limit !== Infinity && !positive(limit)) ||
+  !positive(batchSize) ||
+  !nonNegative(delayMs) ||
+  !nonNegative(requestDelayMs) ||
+  !nonNegative(retries)
 ) {
-  console.error("Use a positive integer for --limit and a non-negative integer for --delay-ms.");
+  console.error(
+    "Use a positive integer for --limit, --batch-size and --retries, " +
+      "and a non-negative integer for --delay-ms and --request-delay-ms.",
+  );
   process.exit(1);
 }
+
+const requestOptions = { retries, retryDelayMs: delayMs, minIntervalMs: requestDelayMs };
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -95,6 +135,16 @@ function chunks(items, size) {
   const out = [];
   for (let index = 0; index < items.length; index += size) out.push(items.slice(index, index + size));
   return out;
+}
+
+function workLabel(book) {
+  return `${book.author_slug}/${book.work_slug}`;
+}
+
+function describeFailure(failure) {
+  const status = failure.status ? `HTTP ${failure.status} — ` : "";
+  const url = failure.url ? ` (${failure.url})` : "";
+  return `${status}${failure.reason}${url}`;
 }
 
 async function loadBooks() {
@@ -139,8 +189,13 @@ async function deleteStoredSections(bookId) {
   if (!response.ok) throw new Error(`Could not clear old sections (HTTP ${response.status}).`);
 }
 
+/** Store chapters, skipping anything without readable text. Returns rows saved. */
 async function storeSections(bookId, rows) {
-  for (const batch of chunks(rows, INSERT_BATCH)) {
+  const storable = rows.filter((row) => textLength(row.html_content) > 0);
+  if (storable.length < rows.length) {
+    console.warn(`  dropped ${rows.length - storable.length} empty chapter(s)`);
+  }
+  for (const batch of chunks(storable, INSERT_BATCH)) {
     const response = await fetch(`${REST}/ccel_book_sections?on_conflict=book_id,section_slug`, {
       method: "POST",
       headers: { ...headers, prefer: "resolution=merge-duplicates,return=minimal" },
@@ -159,6 +214,7 @@ async function storeSections(bookId, rows) {
       throw new Error(`Could not store sections (HTTP ${response.status}): ${await response.text()}`);
     }
   }
+  return storable.length;
 }
 
 async function markImported(book, source, rows) {
@@ -185,7 +241,7 @@ function chaptersFor(book, openText) {
     const fallback = openText.parts.length > 1 ? `Volume ${partIndex + 1}` : book.title;
     for (const chapter of splitIntoChapters(part, fallback)) {
       const html = sanitizeCcelHtml(chapter.html);
-      if (textLength(html) < 100) continue;
+      if (textLength(html) < MIN_CHAPTER_CHARS) continue;
       const title =
         openText.parts.length > 1 ? `Volume ${partIndex + 1}: ${chapter.title}` : chapter.title;
       chapters.push({ title, html });
@@ -195,27 +251,55 @@ function chaptersFor(book, openText) {
 }
 
 async function importBook(book) {
-  const openText = await loadOpenText(book);
-  if (!openText) {
-    console.warn(`- ${book.author_slug}/${book.work_slug}: no open public-domain edition found`);
-    return { imported: 0, skipped: true };
+  const openText = await loadOpenText(book, requestOptions);
+  const rows = chaptersFor(book, openText).filter((row) => textLength(row.html_content) > 0);
+  if (!rows.length) {
+    throw new SourceError(`No readable text in ${openText.source}.`, {
+      url: openText.url,
+      reason: "parsed text is empty (no chapters with content)",
+    });
   }
 
-  const rows = chaptersFor(book, openText);
-  if (!rows.length) {
-    console.warn(`- ${book.author_slug}/${book.work_slug}: source text had no readable chapters`);
-    return { imported: 0, skipped: true };
+  if (dryRun) {
+    return { chapters: rows.length, source: openText.source, url: openText.url };
+  }
+
+  await deleteStoredSections(book.id);
+  try {
+    const saved = await storeSections(book.id, rows);
+    await markImported(book, openText.source, rows);
+    return { chapters: saved, source: openText.source, url: openText.url };
+  } catch (error) {
+    // Never leave a half-written work behind: it would render blank chapters.
+    await deleteStoredSections(book.id).catch(() => {});
+    throw error;
+  }
+}
+
+function printReport(report) {
+  const line = "─".repeat(64);
+  const chapterTotal = report.succeeded.reduce((sum, entry) => sum + entry.chapters, 0);
+
+  console.log(`\n${line}\nImport report\n${line}`);
+  console.log(`Succeeded: ${report.succeeded.length} work(s), ${chapterTotal} chapter(s)`);
+  for (const entry of report.succeeded) {
+    console.log(`  ✔ ${entry.work} — ${entry.chapters} chapter(s) from ${entry.source}`);
+  }
+
+  console.log(`\nFailed: ${report.failed.length} work(s)`);
+  for (const entry of report.failed) {
+    console.log(`  ✖ ${entry.work} — ${describeFailure(entry)}`);
+  }
+
+  if (report.skipped.length) {
+    console.log(`\nSkipped: ${report.skipped.length} work(s)`);
+    for (const entry of report.skipped) console.log(`  - ${entry.work} — ${entry.reason}`);
   }
 
   console.log(
-    `- ${book.author_slug}/${book.work_slug}: ${rows.length} chapter(s) from ${openText.source}`,
+    `\nTotal: ${report.succeeded.length} succeeded, ` +
+      `${report.failed.length} failed, ${report.skipped.length} skipped.`,
   );
-  if (dryRun) return { imported: rows.length, skipped: false, dryRun: true };
-
-  await deleteStoredSections(book.id);
-  await storeSections(book.id, rows);
-  await markImported(book, openText.source, rows);
-  return { imported: rows.length, skipped: false };
 }
 
 const catalogue = (await loadBooks()).slice(0, limit);
@@ -224,29 +308,47 @@ if (!catalogue.length) {
   process.exit(0);
 }
 
-let totalImported = 0;
-let totalBooks = 0;
-let totalSkipped = 0;
+const report = { startedAt: new Date().toISOString(), dryRun, succeeded: [], failed: [], skipped: [] };
+const batches = chunks(catalogue, batchSize);
 
-for (const book of catalogue) {
-  if (book.content_imported_at && !force) {
-    totalSkipped += 1;
-    console.log(`- ${book.author_slug}/${book.work_slug}: already imported, skipping`);
-    continue;
+for (const [batchIndex, batch] of batches.entries()) {
+  console.log(`\nBatch ${batchIndex + 1}/${batches.length} (${batch.length} work(s))`);
+
+  for (const book of batch) {
+    const label = workLabel(book);
+
+    if (book.content_imported_at && !force) {
+      report.skipped.push({ work: label, title: book.title, reason: "already imported" });
+      console.log(`- ${label}: already imported, skipping`);
+      continue;
+    }
+
+    try {
+      const result = await importBook(book);
+      report.succeeded.push({ work: label, title: book.title, ...result });
+      console.log(`✔ ${label}: ${result.chapters} chapter(s) from ${result.source}`);
+    } catch (error) {
+      const failure = {
+        work: label,
+        title: book.title,
+        url: error.url || "",
+        status: error.status || 0,
+        reason: error.reason || error.message || "unknown error",
+      };
+      report.failed.push(failure);
+      console.warn(`✖ ${label}: ${describeFailure(failure)}`);
+    }
+
+    await sleep(delayMs);
   }
-  try {
-    const result = await importBook(book);
-    totalImported += result.imported;
-    if (!result.skipped) totalBooks += 1;
-    else totalSkipped += 1;
-  } catch (error) {
-    totalSkipped += 1;
-    console.warn(`- ${book.author_slug}/${book.work_slug}: ${error.message}`);
-  }
-  await sleep(delayMs);
 }
 
-console.log(
-  `\nDone: ${totalImported} chapter(s) across ${totalBooks} work(s) imported, ` +
-    `${totalSkipped} work(s) skipped.`,
-);
+report.finishedAt = new Date().toISOString();
+printReport(report);
+
+if (reportPath) {
+  const absolute = resolve(process.cwd(), reportPath);
+  await mkdir(dirname(absolute), { recursive: true });
+  await writeFile(absolute, `${JSON.stringify(report, null, 2)}\n`);
+  console.log(`\nReport written to ${absolute}`);
+}

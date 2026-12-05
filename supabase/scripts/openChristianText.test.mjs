@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+
+/* global Response */
 import {
+  SourceError,
   buildSectionRows,
+  fetchWithRetry,
   isConfident,
   matchScore,
   splitIntoChapters,
@@ -85,4 +89,69 @@ test("section rows get ordered slugs", () => {
   );
   assert.equal(rows[1].section_index, 2);
   assert.equal(rows[0].title, "One");
+});
+
+test("chapters with empty content are dropped", () => {
+  const rows = buildSectionRows("imitation", [
+    { title: "Blank", html: "<p>   </p>" },
+    { title: "Empty", html: "" },
+    { title: "Real", html: "<p>Real chapter text.</p>" },
+  ]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].title, "Real");
+  assert.equal(rows[0].section_index, 1);
+});
+
+test("transient failures are retried and permanent ones are not", async () => {
+  const originalFetch = globalThis.fetch;
+  const requested = [];
+  const options = { retries: 3, retryDelayMs: 1, minIntervalMs: 0 };
+  try {
+    globalThis.fetch = async (url) => {
+      requested.push(url);
+      return requested.length < 3
+        ? new Response("busy", { status: 503 })
+        : new Response("text", { status: 200 });
+    };
+    const response = await fetchWithRetry("https://example.test/book.txt", options);
+    assert.equal(response.status, 200);
+    assert.equal(requested.length, 3);
+
+    requested.length = 0;
+    globalThis.fetch = async (url) => {
+      requested.push(url);
+      return new Response("missing", { status: 404 });
+    };
+    await assert.rejects(
+      fetchWithRetry("https://example.test/missing.txt", options),
+      (error) =>
+        error instanceof SourceError &&
+        error.status === 404 &&
+        error.url === "https://example.test/missing.txt",
+    );
+    assert.equal(requested.length, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("network errors are retried and reported with their URL", async () => {
+  const originalFetch = globalThis.fetch;
+  let attempts = 0;
+  try {
+    globalThis.fetch = async () => {
+      attempts += 1;
+      throw new Error("socket hang up");
+    };
+    await assert.rejects(
+      fetchWithRetry("https://example.test/book.txt", { retries: 1, retryDelayMs: 1, minIntervalMs: 0 }),
+      (error) =>
+        error instanceof SourceError &&
+        error.url === "https://example.test/book.txt" &&
+        /socket hang up/.test(error.reason),
+    );
+    assert.equal(attempts, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

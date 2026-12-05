@@ -49,10 +49,21 @@ Remembered-device bypass is not supported by this Supabase MFA flow.
 
   By default it imports the featured and popular classics. Options:
   `--all` (every available catalogue work), `--book=<author_slug>/<work_slug>`
-  (repeatable), `--limit=<n>`, `--force` (re-import works already stored),
-  `--dry-run` (resolve sources without writing), and `--delay-ms=<n>` (pause
-  between works, default 800 ms). A work already imported is skipped, so the
-  script is safe to re-run.
+  (repeatable), `--limit=<n>`, `--batch-size=<n>` (works per batch, default 10),
+  `--force` (re-import works already stored), `--dry-run` (resolve sources
+  without writing), `--delay-ms=<n>` (pause between works, default 800 ms),
+  `--request-delay-ms=<n>` (pause between upstream requests, default 300 ms),
+  `--retries=<n>` (retries for transient failures, default 3), and
+  `--report=<path>` (also write the run report as JSON).
+
+  Each work is committed on its own and works already imported are skipped, so a
+  long `--all` sweep can be stopped and re-run to resume where it left off.
+  Requests are spaced out and transient failures (network errors, timeouts, 429,
+  5xx) are retried with exponential backoff. Only chapters with real text are
+  saved; if a work fails partway it is cleared again, so the reader never shows
+  blank sections. The run ends with a per-book report: successes with their
+  chapter counts, and failures with the source URL, HTTP status and reason
+  (including "parsed text is empty").
 - `scripts/sync-ccel-catalogue.mjs` fills `ccel_library_books` with the whole CCEL
   catalogue (about 1,300 works) read from CCEL's author index. It is additive and
   safe to re-run; church uploads and hand-written descriptions are never touched.

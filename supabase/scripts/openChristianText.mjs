@@ -16,7 +16,7 @@
  * Everything here is plain Node so the sync script and its tests can use it.
  */
 
-/* global fetch, AbortSignal */
+/* global fetch, AbortSignal, setTimeout */
 
 const GUTENBERG_BASE = "https://www.gutenberg.org";
 const ARCHIVE_BASE = "https://archive.org";
@@ -27,6 +27,12 @@ const REQUEST_HEADERS = {
 };
 const MAX_TEXT_BYTES = 40 * 1024 * 1024;
 const MIN_CONFIDENCE = 0.75;
+// Statuses worth retrying: rate limits, timeouts and upstream hiccups.
+const TRANSIENT_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
+const DEFAULT_RETRIES = 3;
+const DEFAULT_RETRY_DELAY_MS = 800;
+const DEFAULT_REQUEST_INTERVAL_MS = 300;
+const MAX_RETRY_WAIT_MS = 30000;
 // Gutenberg also hosts audio transcripts, which are not the book's text.
 const AUDIO_TRANSCRIPT = /this audio reading of|librivox/i;
 const STOP_WORDS = new Set([
@@ -89,25 +95,102 @@ export function isConfident(candidate, wanted) {
   return titleHit >= MIN_CONFIDENCE && authorOk;
 }
 
-async function fetchText(url, { timeout = 40000 } = {}) {
-  const response = await fetch(url, {
-    headers: REQUEST_HEADERS,
-    redirect: "follow",
-    signal: AbortSignal.timeout(timeout),
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
+/** A failed source request, carrying what the per-book import report needs. */
+export class SourceError extends Error {
+  constructor(message, { url = "", status = 0, reason = "", transient = false } = {}) {
+    super(message);
+    this.name = "SourceError";
+    this.url = url;
+    this.status = status;
+    this.reason = reason || message;
+    this.transient = transient;
+  }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+let nextRequestAt = 0;
+
+/** Keep a short pause between consecutive upstream requests. */
+async function spaceRequest(minIntervalMs) {
+  const wait = nextRequestAt - Date.now();
+  if (wait > 0) await sleep(wait);
+  nextRequestAt = Date.now() + minIntervalMs;
+}
+
+/**
+ * Fetch with a courtesy delay between requests and automatic retries with
+ * exponential backoff on transient failures (network errors, timeouts, 429, 5xx).
+ */
+export async function fetchWithRetry(url, options = {}) {
+  const {
+    timeout = 40000,
+    retries = DEFAULT_RETRIES,
+    retryDelayMs = DEFAULT_RETRY_DELAY_MS,
+    minIntervalMs = DEFAULT_REQUEST_INTERVAL_MS,
+    ...init
+  } = options;
+
+  for (let attempt = 0; ; attempt += 1) {
+    await spaceRequest(minIntervalMs);
+    try {
+      const response = await fetch(url, {
+        headers: REQUEST_HEADERS,
+        redirect: "follow",
+        ...init,
+        signal: AbortSignal.timeout(timeout),
+      });
+      if (response.ok) return response;
+
+      const retryAfter = Number(response.headers.get("retry-after") || 0);
+      const failure = new SourceError(`HTTP ${response.status} for ${url}`, {
+        url,
+        status: response.status,
+        reason: `HTTP ${response.status} response`,
+        transient: TRANSIENT_STATUS.has(response.status),
+      });
+      if (!failure.transient || attempt >= retries) throw failure;
+      const backoff = retryAfter > 0 ? retryAfter * 1000 : retryDelayMs * 2 ** attempt;
+      await sleep(Math.min(backoff, MAX_RETRY_WAIT_MS));
+    } catch (error) {
+      if (error instanceof SourceError) {
+        if (error.transient && attempt < retries) {
+          await sleep(Math.min(retryDelayMs * 2 ** attempt, MAX_RETRY_WAIT_MS));
+          continue;
+        }
+        throw error;
+      }
+      const failure = new SourceError(`Request failed for ${url}: ${error.message}`, {
+        url,
+        reason: error.message || "request failed",
+        transient: true,
+      });
+      if (attempt >= retries) throw failure;
+      await sleep(Math.min(retryDelayMs * 2 ** attempt, MAX_RETRY_WAIT_MS));
+    }
+  }
+}
+
+async function fetchText(url, options = {}) {
+  const response = await fetchWithRetry(url, options);
   const announced = Number(response.headers.get("content-length") || 0);
-  if (announced > MAX_TEXT_BYTES) throw new Error(`Response too large for ${url}`);
+  if (announced > MAX_TEXT_BYTES) {
+    throw new SourceError(`Response too large for ${url}`, { url, reason: "response too large" });
+  }
   const text = await response.text();
-  if (text.length > MAX_TEXT_BYTES) throw new Error(`Response too large for ${url}`);
+  if (text.length > MAX_TEXT_BYTES) {
+    throw new SourceError(`Response too large for ${url}`, { url, reason: "response too large" });
+  }
   return text;
 }
 
 /** Search Gutenberg's catalogue page and return the matching editions. */
-export async function searchGutenberg(title, author) {
+export async function searchGutenberg(title, author, requestOptions = {}) {
   const query = [title, author].filter(Boolean).join(" ");
   const url = `${GUTENBERG_BASE}/ebooks/search/?query=${encodeURIComponent(query)}`;
-  const html = await fetchText(url, { timeout: 30000 });
+  const html = await fetchText(url, { timeout: 30000, ...requestOptions });
   const results = [];
   const pattern =
     /<a class="link" href="\/ebooks\/(\d+)"[^>]*>[\s\S]*?<span class="title">([\s\S]*?)<\/span>\s*<span class="subtitle">([\s\S]*?)<\/span>/g;
@@ -129,7 +212,7 @@ export async function searchGutenberg(title, author) {
  * Each candidate is a list of ebook ids: one id for a normal work, several when a
  * work spans volumes that are read in order.
  */
-export async function findGutenbergEditions(book) {
+export async function findGutenbergEditions(book, requestOptions = {}) {
   const curated = GUTENBERG_EDITIONS[`${book.author_slug}/${book.work_slug}`];
   if (curated?.length) {
     return [{ ids: curated, label: `Project Gutenberg #${curated.join(", #")}` }];
@@ -144,7 +227,7 @@ export async function findGutenbergEditions(book) {
   ]) {
     let results = [];
     try {
-      results = await searchGutenberg(query.title, query.author);
+      results = await searchGutenberg(query.title, query.author, requestOptions);
     } catch {
       continue;
     }
@@ -158,7 +241,7 @@ export async function findGutenbergEditions(book) {
 }
 
 /** The public-domain plain text of one Gutenberg ebook. */
-export async function downloadGutenbergText(id) {
+export async function downloadGutenbergText(id, requestOptions = {}) {
   const candidates = [
     `${GUTENBERG_BASE}/cache/epub/${id}/pg${id}.txt`,
     `${GUTENBERG_BASE}/cache/epub/${id}/pg${id}.txt.utf-8`,
@@ -169,24 +252,30 @@ export async function downloadGutenbergText(id) {
   let lastError = null;
   for (const url of candidates) {
     try {
-      const text = await fetchText(url);
+      const text = await fetchText(url, requestOptions);
       if (text.trim().length > 1000 && !AUDIO_TRANSCRIPT.test(text.slice(0, 4000))) return text;
     } catch (error) {
       lastError = error;
     }
   }
-  throw lastError || new Error(`Gutenberg ebook #${id} has no readable plain text.`);
+  throw (
+    lastError ||
+    new SourceError(`Gutenberg ebook #${id} has no readable plain text.`, {
+      url: candidates[0],
+      reason: "no readable plain text",
+    })
+  );
 }
 
 /** Search the Internet Archive for an openly downloadable text. */
-export async function searchArchive(title, author) {
+export async function searchArchive(title, author, requestOptions = {}) {
   const terms = [`title:(${String(title || "").replace(/["\\]/g, "")})`];
   if (author) terms.push(`creator:(${String(author).replace(/["\\]/g, "")})`);
   terms.push("mediatype:texts", "access-restricted-item:false");
   const url =
     `${ARCHIVE_BASE}/advancedsearch.php?q=${encodeURIComponent(terms.join(" AND "))}` +
     "&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&rows=10&output=json";
-  const data = JSON.parse(await fetchText(url, { timeout: 30000 }));
+  const data = JSON.parse(await fetchText(url, { timeout: 30000, ...requestOptions }));
   const docs = data?.response?.docs || [];
   const match = docs.find((doc) =>
     isConfident(
@@ -202,45 +291,65 @@ function arrayFirst(value) {
 }
 
 /** The plain text of an Internet Archive item, when it is downloadable. */
-export async function downloadArchiveText(identifier) {
-  const meta = JSON.parse(await fetchText(`${ARCHIVE_BASE}/metadata/${identifier}`, { timeout: 30000 }));
+export async function downloadArchiveText(identifier, requestOptions = {}) {
+  const meta = JSON.parse(
+    await fetchText(`${ARCHIVE_BASE}/metadata/${identifier}`, { timeout: 30000, ...requestOptions }),
+  );
   const files = meta?.files || [];
   const file =
     files.find((entry) => /_djvu\.txt$/i.test(entry.name)) ||
     files.find((entry) => /\.txt$/i.test(entry.name) && !/meta|scandata/i.test(entry.name));
   if (!file) throw new Error(`Internet Archive item ${identifier} has no plain text.`);
-  return fetchText(`${ARCHIVE_BASE}/download/${identifier}/${encodeURIComponent(file.name)}`);
+  return fetchText(`${ARCHIVE_BASE}/download/${identifier}/${encodeURIComponent(file.name)}`, requestOptions);
 }
 
 /** Resolve and download one work's public-domain text. */
-export async function loadOpenText(book) {
-  const editions = await findGutenbergEditions(book);
+export async function loadOpenText(book, requestOptions = {}) {
+  const failures = [];
+  const editions = await findGutenbergEditions(book, requestOptions);
   for (const edition of editions) {
     try {
       const parts = [];
-      for (const id of edition.ids) parts.push(await downloadGutenbergText(id));
+      for (const id of edition.ids) parts.push(await downloadGutenbergText(id, requestOptions));
       return {
         provider: "gutenberg",
         source: edition.label,
         url: `${GUTENBERG_BASE}/ebooks/${edition.ids[0]}`,
         parts,
       };
-    } catch {
+    } catch (error) {
       // Try the next edition before falling back to the Internet Archive.
+      failures.push(error);
     }
   }
 
-  const identifier = await searchArchive(book.title, book.author);
+  const identifier = await searchArchive(book.title, book.author, requestOptions);
   if (identifier) {
-    return {
-      provider: "archive",
-      source: `Internet Archive ${identifier}`,
-      url: `${ARCHIVE_BASE}/details/${identifier}`,
-      parts: [await downloadArchiveText(identifier)],
-    };
+    try {
+      return {
+        provider: "archive",
+        source: `Internet Archive ${identifier}`,
+        url: `${ARCHIVE_BASE}/details/${identifier}`,
+        parts: [await downloadArchiveText(identifier, requestOptions)],
+      };
+    } catch (error) {
+      failures.push(error);
+    }
   }
 
-  return null;
+  const last = failures[failures.length - 1];
+  const searchUrl = `${GUTENBERG_BASE}/ebooks/search/?query=${encodeURIComponent(
+    [book.title, book.author].filter(Boolean).join(" "),
+  )}`;
+  throw new SourceError(
+    last?.message || `No open public-domain edition found for "${book.title}".`,
+    {
+      url: last?.url || searchUrl,
+      status: last?.status || 0,
+      reason: last?.reason || "no open public-domain edition found",
+      transient: last?.transient || false,
+    },
+  );
 }
 
 /** Drop the Project Gutenberg licence wrapper and Internet Archive boilerplate. */
