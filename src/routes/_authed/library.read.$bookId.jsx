@@ -140,6 +140,24 @@ function CcelReader() {
           return;
         }
         sections = imported.sections;
+        // A link can point at a section the work lists but whose text has not
+        // been imported: keep it so the reader opens the "not imported yet"
+        // panel instead of silently landing on a different chapter.
+        if (search.section && !sections.some((item) => item.slug === search.section)) {
+          const listed = (Array.isArray(data.sections) ? data.sections : []).find(
+            (item) => item?.slug === search.section,
+          );
+          if (listed) {
+            sections = [
+              ...sections,
+              {
+                slug: listed.slug,
+                title: listed.title || listed.slug,
+                order: listed.order ?? sections.length + 1,
+              },
+            ].sort((a, b) => (a.order || 0) - (b.order || 0));
+          }
+        }
         setToc(sections);
       } catch (tocError) {
         if (!alive) return;
@@ -208,6 +226,12 @@ function CcelReader() {
       })
       .catch((err) => {
         if (!alive) return;
+        if (err?.code === "NOT_IMPORTED") {
+          setSectionHtml("");
+          setSectionError(null);
+          setSectionState("missing");
+          return;
+        }
         setSectionError(err?.message || "We couldn’t open this chapter.");
         setSectionState("error");
       });
@@ -463,6 +487,26 @@ function CcelReader() {
               />
             ))}
           </div>
+        ) : sectionState === "missing" ? (
+          <div className="py-1">
+            <p className="font-serifd text-[16px] leading-relaxed">
+              This chapter hasn’t been imported into the church library yet.
+            </p>
+            <p className="mt-2 text-[12px] leading-relaxed" style={{ color: palette.muted }}>
+              Its text isn’t in the database. Ask the church office to import it, then open the book
+              again.
+            </p>
+            {sectionIndex < sections.length - 1 ? (
+              <button
+                type="button"
+                onClick={() => setSectionIndex((index) => Math.min(sections.length - 1, index + 1))}
+                className="mt-4 rounded-full border px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.12em]"
+                style={{ borderColor: palette.border, color: palette.text }}
+              >
+                Next section
+              </button>
+            ) : null}
+          </div>
         ) : sectionState === "error" ? (
           <div>
             <p className="font-serifd text-[16px] leading-relaxed">{sectionError}</p>
@@ -497,6 +541,7 @@ function CcelReader() {
 
         {children.length &&
         (sectionState === "error" ||
+          sectionState === "missing" ||
           (sectionState === "ready" && sectionHtml.replace(/<[^>]+>/g, " ").trim().length < 400)) ? (
           <div className="mt-5 border-t pt-4" style={{ borderColor: palette.border }}>
             <p

@@ -64,6 +64,25 @@ Remembered-device bypass is not supported by this Supabase MFA flow.
   blank sections. The run ends with a per-book report: successes with their
   chapter counts, and failures with the source URL, HTTP status and reason
   (including "parsed text is empty").
+- `scripts/import-local-books.mjs` is the offline-first importer. It reads
+  Markdown/text book files from `supabase/library` (format:
+  [library/README.md](./library/README.md)), skips any file whose `license` or
+  `source` the app may not republish, splits the body at Markdown headings (or
+  CHAPTER/BOOK/PART headings in plain text), and upserts only non-empty sections
+  into `ccel_book_sections` in small batches. No book source is contacted, so
+  there are no HTTP 403s or timeouts.
+
+  ```bash
+  SUPABASE_URL=https://<project-ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<service-role-key> \
+    node supabase/scripts/import-local-books.mjs --dir=supabase/library
+  ```
+
+  Options: `--dir=<path>` (default `supabase/library`),
+  `--book=<author_slug>/<work_slug>` (repeatable), `--batch-size=<n>`
+  (default 10), `--dry-run` and `--report=<path>` (JSON). The run ends with a
+  per-file report of imported section counts, skipped files with the
+  license/source reason, and failures. Re-running a file replaces its sections,
+  so the import is idempotent.
 - `scripts/sync-ccel-catalogue.mjs` fills `ccel_library_books` with the whole CCEL
   catalogue (about 1,300 works) read from CCEL's author index. It is additive and
   safe to re-run; church uploads and hand-written descriptions are never touched.
@@ -78,9 +97,12 @@ Remembered-device bypass is not supported by this Supabase MFA flow.
 
 `src/routes/_authed/library.read.$bookId.jsx` loads a work's chapters from
 `ccel_book_sections` (via `fetchImportedWork` / `fetchImportedSection` in
-`src/lib/ccel.js`). When a work has no imported chapters yet, the reader shows
-"Chapters haven't been imported yet" and the library card marks the book as
-"Text not imported". Run the sync script to populate it.
+`src/lib/ccel.js`). The reader reads strictly from Supabase and never fetches a
+chapter live: when a work has no imported chapters the page shows "Chapters
+haven't been imported yet", and when a single section is missing from the
+database it shows a clean "This chapter hasn't been imported into the church
+library yet" panel instead. The library card marks such books as
+"Text not imported". Run an import script to populate it.
 
 ## The Study Bible
 
