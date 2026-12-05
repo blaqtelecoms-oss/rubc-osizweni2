@@ -20,8 +20,8 @@ import { getReadingProgress, saveReadingProgress } from "@/lib/readingProgress";
 import {
   childSections,
   downloadSectionPdf,
-  fetchCcelSection,
-  fetchCcelWork,
+  fetchImportedSection,
+  fetchImportedWork,
   pruneCachedSections,
   sectionIndexFor,
   sectionProgress,
@@ -83,7 +83,6 @@ function CcelReader() {
 
   const [book, setBook] = useState(null);
   const [toc, setToc] = useState([]);
-  const [edition, setEdition] = useState(null);
   const [state, setState] = useState("loading");
   const [error, setError] = useState(null);
   const [sectionIndex, setSectionIndex] = useState(0);
@@ -109,7 +108,6 @@ function CcelReader() {
     setError(null);
     setBook(null);
     setToc([]);
-    setEdition(null);
     setSectionHtml("");
 
     (async () => {
@@ -130,29 +128,24 @@ function CcelReader() {
         return;
       }
 
-      // Catalogue works store no section list: read their contents on first open.
-      let sections = data.sections || [];
-      let readFrom = null;
-      if (!sections.length) {
-        try {
-          const resolved = await fetchCcelWork(data.author_slug, data.work_slug);
-          if (!alive) return;
-          if (resolved.unavailable) {
-            setBook(data);
-            setState("unavailable");
-            return;
-          }
-          sections = resolved.sections;
-          readFrom = resolved.edition;
-        } catch (tocError) {
-          if (!alive) return;
-          setError(tocError?.message || "We couldn’t open this book.");
-          setState("error");
+      // Chapters are imported into Supabase ahead of time; the reader reads them
+      // from the database and never fetches them live from CCEL.
+      let sections = [];
+      try {
+        const imported = await fetchImportedWork(supabase, bookId);
+        if (!alive) return;
+        if (!imported.sections.length) {
+          setBook(data);
+          setState("not_imported");
           return;
         }
-        if (!alive) return;
+        sections = imported.sections;
         setToc(sections);
-        setEdition(readFrom);
+      } catch (tocError) {
+        if (!alive) return;
+        setError(tocError?.message || "We couldn’t open this book.");
+        setState("error");
+        return;
       }
 
       let progress = null;
@@ -194,20 +187,20 @@ function CcelReader() {
     };
   }, [bookId, search.section]);
 
-  const sections = book?.sections?.length ? book.sections : toc;
+  const sections = toc;
   const section = sections.length
     ? sections[Math.min(Math.max(sectionIndex, 0), sections.length - 1)]
     : null;
   const children = childSections(sections, section);
 
-  // Fetch the open section through the CCEL function, then cache it.
+  // Read the open chapter from Supabase, then cache it.
   useEffect(() => {
     if (state !== "ready" || !book || !section) return undefined;
     let alive = true;
     setSectionState("loading");
     setSectionError(null);
 
-    fetchCcelSection(book, section, edition)
+    fetchImportedSection(supabase, book, section)
       .then((html) => {
         if (!alive) return;
         setSectionHtml(html);
@@ -215,14 +208,14 @@ function CcelReader() {
       })
       .catch((err) => {
         if (!alive) return;
-        setSectionError(err?.message || "We couldn’t open this section.");
+        setSectionError(err?.message || "We couldn’t open this chapter.");
         setSectionState("error");
       });
 
     return () => {
       alive = false;
     };
-  }, [state, book, section, edition, retryKey]);
+  }, [state, book, section, retryKey]);
 
   // Save the section the reader is on, a moment after they stop turning pages.
   useEffect(() => {
@@ -293,18 +286,30 @@ function CcelReader() {
     );
   }
 
-  if (state !== "ready") {
-    const unavailable = state === "missing" || state === "unavailable";
+  if (state === "not_imported") {
     return (
       <EmptyState
         icon={BookOpen}
-        title={unavailable ? "This book isn’t available" : "We couldn’t open this book"}
+        title="Chapters haven’t been imported yet"
+        hint="The text of this book isn’t in the church library yet. Ask the church office to import it, then open it again."
+        action={
+          <Link to="/library" className="pill-btn mt-2">
+            Back to the library
+          </Link>
+        }
+      />
+    );
+  }
+
+  if (state !== "ready") {
+    return (
+      <EmptyState
+        icon={BookOpen}
+        title={state === "missing" ? "This book isn’t available" : "We couldn’t open this book"}
         hint={
           state === "missing"
             ? "It may have been removed from the library."
-            : state === "unavailable"
-              ? "CCEL has no readable text for this title yet."
-              : error || "Check your connection and try again."
+            : error || "Check your connection and try again."
         }
         action={
           <Link to="/library" className="pill-btn mt-2">

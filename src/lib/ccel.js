@@ -1,11 +1,13 @@
 /**
- * The CCEL (Christian Classics Ethereal Library) library.
+ * The Christian classics library.
  *
- * The whole CCEL catalogue lives in Supabase (`ccel_library_books`, kept in step
- * by supabase/scripts/sync-ccel-catalogue.mjs) alongside the church's own uploads.
- * A work's table of contents is read on first open through the ccel-work Edge
- * Function, and each section's text through fetch-ccel-section — both exist
- * because CCEL sends no CORS headers, and both sanitize what they return.
+ * The catalogue lives in Supabase (`ccel_library_books`, kept in step by
+ * supabase/scripts/sync-ccel-catalogue.mjs) alongside the church's own uploads.
+ * A work's chapters live in `ccel_book_sections`, imported from open public-domain
+ * Christian sources (Project Gutenberg, Internet Archive) by
+ * supabase/scripts/sync-ccel-sections.mjs. The reader reads those chapters
+ * directly from Supabase, so it never depends on live CCEL requests (CCEL answers
+ * uncached automated requests with an HTTP 403 challenge).
  */
 
 import { jsPDF } from "jspdf";
@@ -15,29 +17,24 @@ import { ccelHtmlToText, sanitizeCcelHtml } from "./ccelHtml";
 const SECTION_TTL = 30 * 24 * 60 * 60 * 1000;
 // Bumped whenever cached sections could hold something the reader must not show:
 // older entries are dropped on the next open instead of being read back.
-const SECTION_CACHE_VERSION = "v3";
+const SECTION_CACHE_VERSION = "v4";
 const SECTION_CACHE_PREFIX = "rubc-ccel-section:";
-// A cached value that is really CCEL's own error page (or one of our failures)
-// must never be rendered as a chapter.
+// A cached value that is really an error page (or one of our failures) must never
+// be rendered as a chapter.
 const CACHED_ERROR =
   /Error\s*-\s*Christian Classics Ethereal Library|There does not appear to be a reader compatible version|That section could not be loaded|CCEL responded \d+|Establishing a secure connection|blocking automated requests/i;
-// CCEL answers automated requests with its "Establishing a secure connection"
-// challenge (HTTP 403) instead of the chapter: that is a block, not a bug.
-const CCEL_CHALLENGE =
-  /Establishing a secure connection|Just a moment|Enable JavaScript and cookies|blocking automated requests|blocking requests for uncached sections/i;
+const memoryCache = new Map();
 
-/** CCEL's bot challenge is a block, not a missing chapter: say so plainly. */
-function challengeError(status, upstream) {
-  if (status !== 403 && !CCEL_CHALLENGE.test(String(upstream || ""))) return null;
+/** A chapter that has not been imported into the library yet. */
+function notImportedError(section) {
   const error = new Error(
-    /cached|section count/i.test(String(upstream || ""))
-      ? upstream
-      : "CCEL is blocking automated requests for this book right now (HTTP 403), so this chapter can’t be fetched. Please try again later.",
+    section?.title
+      ? `“${section.title}” hasn’t been imported into the library yet.`
+      : "This chapter hasn’t been imported into the library yet.",
   );
-  error.status = 403;
+  error.code = "NOT_IMPORTED";
   return error;
 }
-const memoryCache = new Map();
 
 /**
  * The classics tab's filter pills. Categories are the era of the work, derived
@@ -117,8 +114,8 @@ export function bookLink(book, progress = null) {
   };
 }
 
-function sectionCacheKey(author, work, section) {
-  return `${SECTION_CACHE_PREFIX}${SECTION_CACHE_VERSION}:${author}/${work}/${section.slug}`;
+function sectionCacheKey(bookId, section) {
+  return `${SECTION_CACHE_PREFIX}${SECTION_CACHE_VERSION}:${bookId}/${section.slug}`;
 }
 
 /**
@@ -136,92 +133,27 @@ export function pruneCachedSections() {
   }
 }
 
-/** The Supabase Edge Function that fronts CCEL for the browser. */
-function functionsEndpoint(name, params) {
-  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-  const anonKey =
-    import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-  if (!supabaseUrl) throw new Error("The CCEL reader is not configured.");
-  const query = new URLSearchParams(params);
-  return {
-    url: `${supabaseUrl.replace(/\/+$/, "")}/functions/v1/${name}?${query.toString()}`,
-    headers: anonKey ? { apikey: anonKey, authorization: `Bearer ${anonKey}` } : undefined,
-  };
-}
-
-const workCache = new Map();
-
 /**
- * A work's table of contents. The catalogue holds a few thousand works, so a
- * work's sections are read from CCEL the first time it is opened and cached.
+ * The chapters already imported into the library, in reading order.
  *
- * Resolves to `{ sections, edition, unavailable }`. The edition is the author and
- * work the sections actually live under: a work printed inside a larger volume
- * (the Ante-Nicene fathers) is read from the volume's own CCEL path.
+ * The reader's table of contents comes from `ccel_book_sections` itself, so a
+ * work whose text has not been imported is reported as empty instead of being
+ * fetched live from CCEL.
  */
-export async function fetchCcelWork(authorSlug, workSlug) {
-  if (!authorSlug || !workSlug) throw new Error("This work has no readable sections.");
-
-  const key = `rubc-ccel-work:v2:${authorSlug}/${workSlug}`;
-  if (workCache.has(key)) return workCache.get(key);
-  const cached = readLocal(key, SECTION_TTL);
-  if (cached && Array.isArray(cached.sections) && cached.sections.length) {
-    workCache.set(key, cached);
-    return cached;
-  }
-
-  const { url, headers } = functionsEndpoint("ccel-work", {
-    author: authorSlug,
-    work: workSlug,
-  });
-
-  let response;
-  try {
-    response = await fetch(url, { headers });
-  } catch (cause) {
-    throw new Error(
-      `CCEL could not be reached (${cause?.message || "network error"}). Check your connection and try again.`,
-    );
-  }
-  if (!response.ok) {
-    let detail = "";
-    let upstream = "";
-    try {
-      const body = await response.json();
-      upstream = body?.error || "";
-      if (upstream) detail = `: ${upstream}`;
-    } catch {
-      // Keep the status alone when the body isn't JSON.
-    }
-    throw challengeError(response.status, upstream) || new Error(`CCEL responded ${response.status}${detail}`);
-  }
-
-  const data = await response.json();
-  const sections = (data?.sections || [])
-    .filter((section) => section?.slug)
-    .map((section, index) => ({
-      slug: section.slug,
-      title: section.title || section.slug,
-      order: section.order || index + 1,
-    }));
-  const edition = {
-    author: data?.author || authorSlug,
-    work: data?.work || workSlug,
-  };
-
-  if (!sections.length) {
-    if (data?.unavailable) {
-      const missing = { sections: [], edition, unavailable: true };
-      workCache.set(key, missing);
-      return missing;
-    }
-    throw new Error("CCEL has no contents for this work yet.");
-  }
-
-  const resolved = { sections, edition, unavailable: false };
-  workCache.set(key, resolved);
-  writeLocal(key, resolved);
-  return resolved;
+export async function fetchImportedWork(client, bookId) {
+  if (!client || !bookId) return { sections: [], count: 0 };
+  const { data, error } = await client
+    .from("ccel_book_sections")
+    .select("section_slug,title,section_index")
+    .eq("book_id", bookId)
+    .order("section_index", { ascending: true });
+  if (error) throw error;
+  const sections = (data || []).map((row, index) => ({
+    slug: row.section_slug,
+    title: row.title || row.section_slug,
+    order: row.section_index || index + 1,
+  }));
+  return { sections, count: sections.length };
 }
 
 /** The sections nested under one section — a chapter's parts, a book's chapters. */
@@ -232,17 +164,17 @@ export function childSections(sections, section) {
 }
 
 /**
- * One section's sanitized HTML. Cached in localStorage so page turns are
- * instant and the last-read sections still open offline.
+ * One imported chapter's sanitized HTML, read from `ccel_book_sections`. Cached
+ * in localStorage so page turns are instant and the last-read chapters still
+ * open offline. Throws an error with code NOT_IMPORTED when the chapter has not
+ * been imported yet.
  */
-export async function fetchCcelSection(book, section, edition = null) {
-  const author = edition?.author || book?.author_slug;
-  const work = edition?.work || book?.work_slug;
-  if (!author || !work || !section?.slug) {
-    throw new Error("This work has no readable sections.");
+export async function fetchImportedSection(client, book, section) {
+  if (!book?.id || !section?.slug) {
+    throw new Error("This work has no readable chapters.");
   }
 
-  const key = sectionCacheKey(author, work, section);
+  const key = sectionCacheKey(book.id, section);
   if (memoryCache.has(key)) return memoryCache.get(key);
   const cached = readLocal(key, SECTION_TTL);
   if (cached && !CACHED_ERROR.test(String(cached))) {
@@ -252,42 +184,16 @@ export async function fetchCcelSection(book, section, edition = null) {
   }
   if (cached) removeLocal(key);
 
-  const { url, headers } = functionsEndpoint("fetch-ccel-section", {
-    author,
-    work,
-    section: section.slug,
-  });
+  const { data, error } = await client
+    .from("ccel_book_sections")
+    .select("html_content")
+    .eq("book_id", book.id)
+    .eq("section_slug", section.slug)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data?.html_content) throw notImportedError(section);
 
-  let response;
-  try {
-    response = await fetch(url, { headers });
-  } catch (cause) {
-    const error = new Error(
-      `CCEL could not be reached (${cause?.message || "network error"}). Check your connection and try again.`,
-    );
-    error.status = 0;
-    throw error;
-  }
-  if (!response.ok) {
-    let detail = "";
-    let upstream = "";
-    try {
-      const body = await response.json();
-      upstream = body?.error || "";
-      if (upstream) detail = `: ${upstream}`;
-    } catch {
-      // A non-JSON body (a proxy or gateway error page) still gets the status.
-    }
-    const blocked = challengeError(response.status, upstream);
-    if (blocked) throw blocked;
-    const error = new Error(`CCEL responded ${response.status}${detail}`);
-    error.status = response.status;
-    throw error;
-  }
-
-  const data = await response.json();
-  if (!data?.html) throw new Error("That section came back empty.");
-  const html = sanitizeCcelHtml(data.html);
+  const html = sanitizeCcelHtml(data.html_content);
   memoryCache.set(key, html);
   writeLocal(key, html);
   return html;

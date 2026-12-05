@@ -49,6 +49,11 @@ export default function BookCard({ book, progress, saved, onToggleSave }) {
               <ScrollText className="h-3 w-3" aria-hidden="true" /> Commentary
             </span>
           ) : null}
+          {book.source === "ccel" && !book.content_imported_at ? (
+            <span className="tag" title="The text of this book has not been imported yet">
+              Text not imported
+            </span>
+          ) : null}
         </div>
         {reading ? (
           <div className="mt-2.5 flex items-center gap-2">

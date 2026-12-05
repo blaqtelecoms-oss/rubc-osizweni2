@@ -38,5 +38,5 @@ The build emits the client assets and Cloudflare Worker. There is no
 - The Supabase browser client and data facade are in `src/lib/supabase.js` and
   `src/api/base44Client.js`. The latter path is retained for the platform
   builder, but its data and storage operations use Supabase.
-- CCEL section caching and sync instructions are documented in
+- Book chapter import and sync instructions are documented in
   [supabase/README.md](./supabase/README.md).

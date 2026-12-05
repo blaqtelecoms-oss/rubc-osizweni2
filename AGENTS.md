@@ -8,7 +8,7 @@ Cloudflare builds the Worker; the Base44 Vite integration remains only for the
 existing platform runtime, builder and publishing workflow.
 
 Start with `README.md` for local setup and `supabase/README.md` for Supabase
-configuration, migrations and CCEL section syncing.
+configuration, migrations and book chapter importing.
 
 ## Key Files
 

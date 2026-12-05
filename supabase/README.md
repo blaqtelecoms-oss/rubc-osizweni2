@@ -24,65 +24,52 @@ Remembered-device bypass is not supported by this Supabase MFA flow.
   `book_reading_progress`, enables RLS, migrates the church's existing uploads and
   seeds the first curated CCEL classics.
 - `migrations/20261205140000_ccel_book_sections.sql` adds `ccel_book_sections`
-  (one row per chapter, readable by signed-in members). CCEL answers the Edge
-  Function with HTTP 403 (its "Establishing a secure connection" challenge), so
-  the reader no longer depends on live fetches: `fetch-ccel-section` serves a
-  stored section first and writes every live chapter it does fetch back here.
-- `scripts/sync-ccel-sections.mjs` pre-populates `ccel_book_sections` for featured
-  works and popular classics (including Imitation of Christ, Confessions, Pilgrim's
-  Progress, Brother Lawrence, Spurgeon, Andrew Murray, Calvin and Matthew Henry).
-  It first tries a complete ThML/XML or plain-text work file, maps its divisions
-  to the catalogue's section slugs, then falls back to individual HTML pages for
-  sections missing from that file:
+  (one row per chapter, readable by signed-in members). The reader serves every
+  chapter from this table, so it never calls CCEL.
+- `migrations/20261205150000_open_book_sources.sql` records where a work's
+  chapters came from (`content_source`) and when they were imported
+  (`content_imported_at`), and backfills works that already had stored sections.
+- `scripts/sync-ccel-sections.mjs` imports clean chapters into
+  `ccel_book_sections` from open, public-domain Christian sources:
+  - **Project Gutenberg** first — a curated edition for the featured classics,
+    then a scored title/author search for other works.
+  - **Internet Archive** as a fallback when Gutenberg has no confident match.
+
+  Each work's text is cleaned (licence wrapper removed), split at chapter/book
+  headings (or into readable parts for continuous prose), sanitized, and stored
+  one row per chapter. The work's `sections` list, `content_source` and
+  `content_imported_at` are updated too, so the reader's table of contents comes
+  straight from Supabase. Works with no confident source are reported and left
+  unimported rather than guessed.
 
   ```bash
-  SUPABASE_URL=https://<project-ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<service-role-key> node supabase/scripts/sync-ccel-sections.mjs --book=kempis/imitation --batch-size=5
+  SUPABASE_URL=https://<project-ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<service-role-key> \
+    node supabase/scripts/sync-ccel-sections.mjs
   ```
 
-  Sections already stored are skipped (`--force` re-fetches them). Large works can
-  be synced in windows with `--section-offset` and `--batch-size`; advance the
-  offset by the batch size to continue. Re-running the same window skips successful
-  sections and retries failures. CCEL 429/5xx responses are retried with
-  `Retry-After` or exponential backoff; `--delay-ms` controls the spacing between
-  requests (default 1200 ms).
-  If CCEL blocks the cloud runner, run that same one-line command from a local
-  machine on a network CCEL permits. `CCEL_BASE_URL` can point to an HTTPS origin
-  for a mirror you operate or are authorized to use (configure it for both the
-  sync process and Edge Function); proxy routing and browser header impersonation
-  are intentionally not supported.
+  By default it imports the featured and popular classics. Options:
+  `--all` (every available catalogue work), `--book=<author_slug>/<work_slug>`
+  (repeatable), `--limit=<n>`, `--force` (re-import works already stored),
+  `--dry-run` (resolve sources without writing), and `--delay-ms=<n>` (pause
+  between works, default 800 ms). A work already imported is skipped, so the
+  script is safe to re-run.
 - `scripts/sync-ccel-catalogue.mjs` fills `ccel_library_books` with the whole CCEL
   catalogue (about 1,300 works) read from CCEL's author index. It is additive and
   safe to re-run; church uploads and hand-written descriptions are never touched.
   Categories are the era of each work, taken from the author's dates.
-- `functions/fetch-ccel-section/index.js` is the CORS-safe CCEL section fetcher.
-  It keeps only the reading pane of a page and, when that page is just a chapter
-  heading (or fails), falls back to the work's ThML source so the chapter still
-  reads. Works larger than 4 MB are skipped by that fallback: the reader shows
-  their sub-sections instead of one enormous page. Requests carry a normal
-  transparent application `User-Agent`, `Accept` and `Accept-Language`; when
-  every upstream request fails, the 502 message lists each
-  URL with CCEL's HTTP status and the first 150 characters of its response body,
-  so a 403, 429 or 404 is visible instead of a bare "no readable text". A 403 also
-  reports how many sections of that work are cached and suggests trying another
-  cached section or returning later.
-- `functions/ccel-work/index.js` returns a work's table of contents, so any
-  catalogue work opens in the reader without a stored section list.
+- `functions/fetch-ccel-section/index.js` and `functions/ccel-work/index.js` are
+  the previous live-CCEL path. The app no longer calls them: the reader reads
+  `ccel_book_sections` and the catalogue's stored section list directly, so it
+  never hits CCEL's HTTP 403 challenge. The functions remain in the repository
+  for reference and are not required for the library to work.
 
-Both functions are deployed with `verify_jwt = false` because CCEL content is public.
+## The reader
 
-Deploy a function after changing it:
-
-```bash
-curl -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/functions/deploy?slug=ccel-work" \
-  -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-  -H "content-type: multipart/form-data" \
-  --form 'metadata={ "entrypoint_path": "index.js", "name": "ccel-work", "verify_jwt": false }' \
-  --form "file=@supabase/functions/ccel-work/index.js"
-```
-
-The catalogue's section slugs come from CCEL's own `{work}.toc.html` pages, so every
-slug is a real CCEL section. The reader fetches sections from
-`https://www.ccel.org/ccel/{author_slug}/{work_slug}/{section_slug}.html?html=true`.
+`src/routes/_authed/library.read.$bookId.jsx` loads a work's chapters from
+`ccel_book_sections` (via `fetchImportedWork` / `fetchImportedSection` in
+`src/lib/ccel.js`). When a work has no imported chapters yet, the reader shows
+"Chapters haven't been imported yet" and the library card marks the book as
+"Text not imported". Run the sync script to populate it.
 
 ## The Study Bible
 
