@@ -33,6 +33,10 @@ configuration, migrations and book chapter importing.
   "ssr" } })`, `tanstackStart()` and `react()` in their existing order. The
   platform plugin and Cloudflare Worker build are required. Keep `PREBUNDLE` so
   runtime dependencies are bundled consistently for browser and server.
+  On Netlify builds (`NETLIFY=true`) the config swaps `cloudflare(...)` for
+  `@netlify/vite-plugin-tanstack-start` and aliases `cloudflare:workers` to
+  `src/lib/cloudflare-workers-shim.js`; keep that switch so Netlify deploys
+  build a Netlify Function while the Cloudflare Worker build stays unchanged.
 - `wrangler.jsonc`: keep `src/server.js` as the Worker entry and retain
   `nodejs_compat`.
 
