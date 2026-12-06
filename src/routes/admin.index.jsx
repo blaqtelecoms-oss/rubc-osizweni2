@@ -1,17 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import {Link} from "react-router-dom";
 import { BarChart3, RefreshCw } from "lucide-react";
 import PageTitle from "@/components/shell/PageTitle";
 import EmptyState from "@/components/shell/EmptyState";
 import StatTile from "@/components/admin/StatTile";
 import GivingChart from "@/components/admin/GivingChart";
-import { supabaseData } from "@/api/base44Client";
+import { supabaseData } from "@/api/supabaseClient";
 import { fmtDate, R } from "@/lib/format";
 
-export const Route = createFileRoute("/admin/")({
-  head: () => ({ meta: [{ title: "Admin dashboard — Rise-Up Bible Church" }] }),
-  component: AdminDashboard
-});
+export default AdminDashboard;
 
 function AdminDashboard() {
   const [data, setData] = useState(null);

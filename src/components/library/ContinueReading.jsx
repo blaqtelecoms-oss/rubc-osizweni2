@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link } from "react-router-dom";
 import { ArrowRight, Bookmark } from "lucide-react";
 import BookCover from "@/components/library/BookCover";
 import { supabase } from "@/lib/supabase";

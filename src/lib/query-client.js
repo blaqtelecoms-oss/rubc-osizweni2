@@ -1,7 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 
-// One client per router: on the server getRouter() runs per request, so a shared
-// client would render one visitor's cached query data into another visitor's page.
+// The SPA uses one client for its browser session and page data.
 export const createQueryClient = () =>
   new QueryClient({
     defaultOptions: {

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/lib/AuthContext";
-import { getMyProfile } from "@/lib/server-fns";
+import { getMyProfile } from "@/lib/appData";
 
 // Serving roles a member can pick for themselves (the church office sets member_role).
 export const SERVING_ROLE_OPTIONS = [

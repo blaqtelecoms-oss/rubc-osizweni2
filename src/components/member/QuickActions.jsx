@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, CalendarDays, Heart, PlayCircle, Search } from "lucide-react";
 import { Image } from "@/components/ui/image";
 
@@ -51,8 +51,7 @@ export function ContinueReadingRow({ item, loading }) {
   }
   return (
     <Link
-      to="/library/$itemId"
-      params={{ itemId: item.id }}
+      to={`/library/${item.id}`}
       className="group flex items-center gap-3.5 rounded-[12px] border border-[var(--line)] bg-[var(--surface-2)] p-3 no-underline transition-colors hover:border-[rgba(138,106,52,0.4)]"
     >
       <span className="block h-[62px] w-[44px] flex-none overflow-hidden rounded-[3px] bg-gradient-to-br from-[#e6d2a9] to-[#c2410c] shadow-[0_10px_18px_-12px_rgba(25,21,16,0.6)]">

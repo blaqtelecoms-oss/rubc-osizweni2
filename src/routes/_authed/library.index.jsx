@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
 import {
   BookMarked,
   BookOpen,
@@ -19,10 +18,7 @@ import { LIBRARY_FILTERS, filterCategory, searchBooks } from "@/lib/ccel";
 
 const PAGE_SIZE = 24;
 
-export const Route = createFileRoute("/_authed/library/")({
-  head: () => ({ meta: [{ title: "Library — Rise-Up Bible Church" }] }),
-  component: LibraryPage,
-});
+export default LibraryPage;
 
 function useDebounced(value, delay = 350) {
   const [debounced, setDebounced] = useState(value);

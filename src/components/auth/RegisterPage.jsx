@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/lib/supabase";
 import { safeReturnTo } from "@/lib/authReturnTo";
+import { navigateToRoute } from "@/lib/supabaseRedirect";
 
 /**
  * The /register page: email and password only. Email confirmation is switched
@@ -39,7 +40,7 @@ export function RegisterPage() {
       return;
     }
     if (data.session) {
-      window.location.href = returnTo;
+      navigateToRoute(returnTo, true);
       return;
     }
     // Only reached if confirmation is re-enabled on the project.

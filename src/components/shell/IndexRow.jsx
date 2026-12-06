@@ -1,8 +1,12 @@
-import { Link } from "@tanstack/react-router";
+import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 
 // Numbered hairline row: the app's editorial list item.
 export default function IndexRow({ index, icon: Icon, label, copy, to, params, trailing, className = "" }) {
+  const path = Object.entries(params || {}).reduce(
+    (result, [key, value]) => result.replace(`$${key}`, encodeURIComponent(value)),
+    to || "",
+  );
   const inner = (
     <>
       {index != null ? <span className="index-num">{String(index).padStart(2, "0")}</span> : null}
@@ -27,7 +31,7 @@ export default function IndexRow({ index, icon: Icon, label, copy, to, params, t
   if (!to) return <div className={`index-row ${className}`}>{inner}</div>;
 
   return (
-    <Link to={to} params={params} className={`index-row group ${className}`}>
+    <Link to={path} className={`index-row group ${className}`}>
       {inner}
     </Link>
   );

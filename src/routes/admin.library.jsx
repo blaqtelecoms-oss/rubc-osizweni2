@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
 import { BookOpen, Check, Plus, Star, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import PageTitle from "@/components/shell/PageTitle";
@@ -7,10 +6,7 @@ import EmptyState from "@/components/shell/EmptyState";
 import Drawer from "@/components/admin/Drawer";
 import { supabase } from "@/lib/supabase";
 
-export const Route = createFileRoute("/admin/library")({
-  head: () => ({ meta: [{ title: "Library admin — Rise-Up Bible Church" }] }),
-  component: AdminLibrary,
-});
+export default AdminLibrary;
 
 const CATEGORIES = ["Study Guide", "Books", "Commentaries", "Devotionals"];
 const BLANK = {

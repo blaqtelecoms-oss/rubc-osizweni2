@@ -1,17 +1,13 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
 import { Bell, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import PageTitle from "@/components/shell/PageTitle";
 import EmptyState from "@/components/shell/EmptyState";
-import { supabaseData } from "@/api/base44Client";
+import { supabaseData } from "@/api/supabaseClient";
 import { useList } from "@/lib/useList";
 import { fmtDayTime } from "@/lib/format";
 
-export const Route = createFileRoute("/admin/notifications")({
-  head: () => ({ meta: [{ title: "Notifications — Rise-Up Bible Church" }] }),
-  component: AdminNotifications,
-});
+export default AdminNotifications;
 
 function AdminNotifications() {
   const updates = useList("Notification", {}, { sort: "-created_date", realtime: true });

@@ -1,17 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
 import { CalendarRange, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import PageTitle from "@/components/shell/PageTitle";
 import EmptyState from "@/components/shell/EmptyState";
 import Drawer from "@/components/admin/Drawer";
-import { supabaseData } from "@/api/base44Client";
+import { supabaseData } from "@/api/supabaseClient";
 import { fmtDate, fmtTime } from "@/lib/format";
 
-export const Route = createFileRoute("/admin/events")({
-  head: () => ({ meta: [{ title: "Events calendar — Rise-Up Bible Church" }] }),
-  component: AdminEvents
-});
+export default AdminEvents;
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 const WEEKDAY_NAMES = [

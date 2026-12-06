@@ -100,7 +100,7 @@ export function sectionProgress(index, total) {
 /** Where a catalogue row opens: a church file or the in-app CCEL reader. */
 export function bookLink(book, progress = null) {
   if (book.source === "church") {
-    return { to: "/library/$itemId", params: { itemId: book.id } };
+    return { to: `/library/${book.id}` };
   }
   // Progress parked on the first section is a title page, not a place to resume:
   // the reader opens on the work's text instead.
@@ -108,9 +108,7 @@ export function bookLink(book, progress = null) {
   const section =
     index > 0 ? progress?.current_section_slug || sectionAt(book, index)?.slug : null;
   return {
-    to: "/library/read/$bookId",
-    params: { bookId: book.id },
-    search: section ? { section } : {},
+    to: `/library/read/${book.id}${section ? `?section=${encodeURIComponent(section)}` : ""}`,
   };
 }
 

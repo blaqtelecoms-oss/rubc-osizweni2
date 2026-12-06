@@ -1,15 +1,12 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import {Link} from "react-router-dom";
 import { Heart } from "lucide-react";
 import PageTitle from "@/components/shell/PageTitle";
 import EmptyState from "@/components/shell/EmptyState";
 import { R, fmtDate } from "@/lib/format";
-import { getMyGiving } from "@/lib/server-fns";
+import { getMyGiving } from "@/lib/appData";
 
-export const Route = createFileRoute("/_authed/giving-history")({
-  head: () => ({ meta: [{ title: "My giving — Rise-Up Bible Church" }] }),
-  component: GivingHistory,
-});
+export default GivingHistory;
 
 function GivingHistory() {
   const [rows, setRows] = useState([]);

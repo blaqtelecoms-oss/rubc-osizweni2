@@ -1,17 +1,15 @@
 import { useEffect, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { useParams } from "react-router-dom";
 import { NotebookPen } from "lucide-react";
 import VoiceStudio from "@/components/notes/VoiceStudio";
 import TextNoteView from "@/components/notes/TextNoteView";
 import EmptyState from "@/components/shell/EmptyState";
-import { supabaseData } from "@/api/base44Client";
+import { supabaseData } from "@/api/supabaseClient";
 
-export const Route = createFileRoute("/_authed/notes/$noteId")({
-  component: NoteDetail,
-});
+export default NoteDetail;
 
 function NoteDetail() {
-  const { noteId } = Route.useParams();
+  const { noteId } = useParams();
   const [note, setNote] = useState(null);
   const [state, setState] = useState("loading");
 

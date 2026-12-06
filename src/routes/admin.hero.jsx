@@ -1,15 +1,11 @@
 import { useEffect, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
 import { Check, GalleryVerticalEnd } from "lucide-react";
 import { toast } from "sonner";
 import PageTitle from "@/components/shell/PageTitle";
 import EmptyState from "@/components/shell/EmptyState";
 import { supabase } from "@/lib/supabase";
 
-export const Route = createFileRoute("/admin/hero")({
-  head: () => ({ meta: [{ title: "Home hero — Rise-Up Bible Church" }] }),
-  component: AdminHero,
-});
+export default AdminHero;
 
 const KINDS = [
   {

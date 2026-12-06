@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import {Link, Outlet} from "react-router-dom";
 import { Lock } from "lucide-react";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthError, SubmitButton } from "@/components/auth/parts";
@@ -23,10 +23,7 @@ function unlockedThisSession() {
   }
 }
 
-export const Route = createFileRoute("/admin")({
-  ssr: false,
-  component: AdminLayout,
-});
+export default AdminLayout;
 
 function AdminLayout() {
   const { user, isLoadingAuth, refresh } = useAuth();

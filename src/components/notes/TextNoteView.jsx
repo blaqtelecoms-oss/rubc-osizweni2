@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { fmtDate } from "@/lib/format";
 
@@ -11,7 +11,7 @@ export default function TextNoteView({ note }) {
       <div className="mb-4 flex items-center gap-3">
         <button
           type="button"
-          onClick={() => navigate({ to: "/notes" })}
+          onClick={() => navigate("/notes")}
           className="icon-btn"
           aria-label="Back to notes"
         >

@@ -1,4 +1,5 @@
-import { Link } from "@tanstack/react-router";
+import { Link } from "react-router-dom";
+import { navigateToRoute } from "@/lib/supabaseRedirect";
 import { AlertTriangle, Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AuthLayout } from "@/components/auth/AuthLayout";
@@ -44,7 +45,7 @@ export function ResetPasswordPage() {
       setBusy(false);
       return;
     }
-    window.location.href = "/login";
+    navigateToRoute("/login", true);
   }
 
   if (hasSession === false) {

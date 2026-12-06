@@ -1,13 +1,10 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import {useNavigate} from "react-router-dom";
 import Logo from "@/components/brand/Logo";
 import ProfileForm from "@/components/member/ProfileForm";
 import { useAuth } from "@/lib/AuthContext";
 import { useMemberProfile } from "@/lib/memberProfile";
 
-export const Route = createFileRoute("/_authed/onboarding")({
-  head: () => ({ meta: [{ title: "Welcome — Rise-Up Bible Church" }] }),
-  component: OnboardingPage,
-});
+export default OnboardingPage;
 
 function OnboardingPage() {
   const { user } = useAuth();
@@ -38,7 +35,7 @@ function OnboardingPage() {
             profile={profile}
             user={user}
             submitLabel="Finish setup"
-            onSaved={() => navigate({ to: "/home", replace: true })}
+            onSaved={() => navigate("/home", { replace: true })}
           />
         )}
       </div>

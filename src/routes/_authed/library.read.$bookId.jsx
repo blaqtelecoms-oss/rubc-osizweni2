@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   Bookmark,
@@ -27,13 +27,7 @@ import {
   sectionProgress,
 } from "@/lib/ccel";
 
-export const Route = createFileRoute("/_authed/library/read/$bookId")({
-  validateSearch: (search) => ({
-    section: typeof search.section === "string" ? search.section : undefined,
-  }),
-  head: () => ({ meta: [{ title: "Reader — Rise-Up Bible Church" }] }),
-  component: CcelReader,
-});
+export default CcelReader;
 
 const SIZES = { s: 16, m: 18, l: 21 };
 
@@ -78,8 +72,9 @@ function firstReadableIndex(sections) {
 }
 
 function CcelReader() {
-  const { bookId } = Route.useParams();
-  const search = Route.useSearch();
+  const { bookId } = useParams();
+  const [searchParams] = useSearchParams();
+  const search = { section: searchParams.get("section") || undefined };
 
   const [book, setBook] = useState(null);
   const [toc, setToc] = useState([]);

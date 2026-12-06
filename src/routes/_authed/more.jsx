@@ -1,4 +1,3 @@
-import { createFileRoute } from "@tanstack/react-router";
 import { CalendarDays, Heart, PlayCircle, UserRound } from "lucide-react";
 import IndexRow from "@/components/shell/IndexRow";
 import SignOutRow from "@/components/shell/SignOutRow";
@@ -7,10 +6,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { displayName, useMemberProfile } from "@/lib/memberProfile";
 import { fmtDate } from "@/lib/format";
 
-export const Route = createFileRoute("/_authed/more")({
-  head: () => ({ meta: [{ title: "More — Rise-Up Bible Church" }] }),
-  component: MorePage,
-});
+export default MorePage;
 
 const GROUPS = [
   {
@@ -55,7 +51,7 @@ function MorePage() {
     <div>
       <div className="member-card-light">
         <img
-          src="/brand/mark.png"
+          src="./brand/mark.png"
           alt=""
           aria-hidden="true"
           className="pointer-events-none absolute -right-6 -top-8 w-32 opacity-[0.07]"

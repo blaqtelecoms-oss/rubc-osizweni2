@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, useLocation } from "react-router-dom";
 import {
   ArrowUpRight,
   BarChart3,
@@ -25,7 +25,7 @@ import MemberHeaderActions from "@/components/member/MemberHeaderActions";
 import UserAvatar from "@/components/member/UserAvatar";
 import { useAuth } from "@/lib/AuthContext";
 import { displayName, useMemberProfile } from "@/lib/memberProfile";
-import { syncMyProfile } from "@/lib/server-fns";
+import { syncMyProfile } from "@/lib/appData";
 
 const MEMBER_NAV = [
   { to: "/home", label: "Home", icon: Home },
@@ -114,7 +114,9 @@ export default function AppShell({ children }) {
   // Keep the church directory in step with the signed-in member.
   useEffect(() => {
     if (!user?.id) return;
-    profileSynced ??= syncMyProfile().catch(() => {});
+    profileSynced ??= syncMyProfile().catch((error) => {
+      console.error("Could not sync the member directory profile.", error);
+    });
   }, [user?.id]);
   const { pathname } = useLocation();
   const isAdminSection = pathname.startsWith("/admin");

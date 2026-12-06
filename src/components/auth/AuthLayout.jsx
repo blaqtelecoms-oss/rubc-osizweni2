@@ -2,7 +2,7 @@ import { Image } from "@/components/ui/image";
 import Logo, { LogoMark } from "@/components/brand/Logo";
 
 const SANCTUARY =
-  "https://media.base44.com/images/public/6af457b18b97f5ec0e39c834/2336897f5_generated_image.png";
+  "./brand/welcome-service.jpg";
 
 // Full-screen shell shared by the auth pages: an espresso sanctuary panel beside a bone form column.
 export function AuthLayout({ title, subtitle, footer, children }) {

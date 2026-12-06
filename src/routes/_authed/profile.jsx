@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import {Link} from "react-router-dom";
 import { Camera, LogOut, X } from "lucide-react";
 import { toast } from "sonner";
 import PageTitle from "@/components/shell/PageTitle";
@@ -9,12 +9,10 @@ import { useAuth } from "@/lib/AuthContext";
 import { displayName, servingRoleLabel, useMemberProfile } from "@/lib/memberProfile";
 import { fmtDate, initials } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
+import { getSupabaseRedirectUrl } from "@/lib/supabaseRedirect";
 import { uploadFile, signedUrl } from "@/lib/storage";
 
-export const Route = createFileRoute("/_authed/profile")({
-  head: () => ({ meta: [{ title: "Profile & settings — Rise-Up Bible Church" }] }),
-  component: ProfilePage,
-});
+export default ProfilePage;
 
 function ProfilePage() {
   const { user, refresh, logout } = useAuth();
@@ -112,7 +110,7 @@ function ProfilePage() {
   const sendPasswordReset = async () => {
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(user.email, {
-        redirectTo: `${window.location.origin}/reset-password`,
+        redirectTo: getSupabaseRedirectUrl("/reset-password"),
       });
       if (error) throw error;
     } catch {

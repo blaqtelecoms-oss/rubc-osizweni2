@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link } from "react-router-dom";
 import { Bookmark, ScrollText } from "lucide-react";
 import BookCover from "@/components/library/BookCover";
 import { bookLink, sectionAt } from "@/lib/ccel";

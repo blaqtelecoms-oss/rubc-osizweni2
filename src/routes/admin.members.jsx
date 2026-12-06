@@ -1,19 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
 import { Download, Plus, Search, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import PageTitle from "@/components/shell/PageTitle";
 import EmptyState from "@/components/shell/EmptyState";
 import Drawer from "@/components/admin/Drawer";
-import { supabaseData } from "@/api/base44Client";
+import { supabaseData } from "@/api/supabaseClient";
 import { billingRoles, ROLE_OPTIONS } from "@/lib/roles";
 import { csvDownload, fmtDate, initials } from "@/lib/format";
-import { inviteMember, updateMember } from "@/lib/server-fns";
+import { inviteMember, updateMember } from "@/lib/appData";
 
-export const Route = createFileRoute("/admin/members")({
-  head: () => ({ meta: [{ title: "Members — Rise-Up Bible Church" }] }),
-  component: AdminMembers
-});
+export default AdminMembers;
 
 const PAGE_SIZE = 8;
 
@@ -56,7 +52,7 @@ function AdminMembers() {
 
   const setRole = async (member, memberRole) => {
     try {
-      await updateMember({ data: { memberId: member.id, memberRole } });
+      await updateMember({ memberId: member.id, memberRole });
       toast("Role updated", { description: `${member.full_name || member.email} · ${memberRole}` });
       load();
     } catch (err) {
@@ -67,7 +63,7 @@ function AdminMembers() {
   const toggleStatus = async (member) => {
     const next = member.status === "inactive" ? "active" : "inactive";
     try {
-      await updateMember({ data: { memberId: member.id, status: next } });
+      await updateMember({ memberId: member.id, status: next });
       toast(next === "active" ? "Member reactivated" : "Member deactivated", {
         description: member.full_name || member.email
       });
@@ -85,7 +81,7 @@ function AdminMembers() {
     }
     setBusy(true);
     try {
-      await inviteMember({ data: { email: invite.email.trim(), memberRole: invite.memberRole } });
+      await inviteMember({ email: invite.email.trim(), memberRole: invite.memberRole });
       toast("Invitation sent", {
         description: `${invite.email.trim()} can join as a ${invite.memberRole}.`
       });

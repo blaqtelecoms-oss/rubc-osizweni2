@@ -1,18 +1,14 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
 import { CalendarDays, Info } from "lucide-react";
 import { toast } from "sonner";
 import PageTitle from "@/components/shell/PageTitle";
 import EmptyState from "@/components/shell/EmptyState";
 import EventRow from "@/components/events/EventRow";
-import { supabaseData } from "@/api/base44Client";
+import { supabaseData } from "@/api/supabaseClient";
 import { useList } from "@/lib/useList";
 import { isWeekly, nextOccurrence } from "@/lib/format";
 
-export const Route = createFileRoute("/_authed/events")({
-  head: () => ({ meta: [{ title: "Events — Rise-Up Bible Church" }] }),
-  component: EventsPage,
-});
+export default EventsPage;
 
 const REMINDER_OPTIONS = [
   { value: 60, label: "1 hour before" },

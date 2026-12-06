@@ -1,13 +1,12 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { toAppUser } from "@/lib/supabase-user";
-import { currentUrl } from "@/lib/authReturnTo";
+import { currentPath } from "@/lib/authReturnTo";
 
 /**
- * The visitor, resolved once per page load and cached in the router's QueryClient:
- * the login gate (src/components/auth/AuthGate.jsx) reads it with
- * `context.queryClient.ensureQueryData(authQuery)`, components with `useAuth()`.
+ * The visitor, resolved once per page load and cached in React Query.
  * Resolves to `{ user, error }`; an anonymous visitor is `{ user: null, error: null }`.
  */
 export const authQuery = queryOptions({
@@ -33,12 +32,11 @@ export const authQuery = queryOptions({
 const AuthContext = createContext(null);
 
 /**
- * Client-side session state. The server renders every page anonymously and the
- * query only runs in the browser after hydration, so the first client render
- * matches the server markup. Gate user-specific UI on `isLoadingAuth`.
+ * Client-side Supabase session state shared by the app.
  */
 export function AuthProvider({ children }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const { data, error, isPending } = useQuery(authQuery);
 
   // Sign-in, sign-out and token refresh all re-read the visitor.
@@ -60,17 +58,15 @@ export function AuthProvider({ children }) {
         queryClient.setQueryData(authQuery.queryKey, { user: null, error: null });
         const { error: signOutError } = await supabase.auth.signOut();
         if (signOutError) throw signOutError;
-        const target = new URL(redirectTo, window.location.origin);
-        window.location.href = target.origin === window.location.origin ? target.href : `${window.location.origin}/login`;
+        const target = redirectTo.startsWith("/") && !redirectTo.startsWith("//") ? redirectTo : "/";
+        navigate(target, { replace: true });
       },
-      // Full-page sign-in: /login with the current page as the way back.
+      // Route to sign-in while preserving the in-app destination.
       navigateToLogin: () => {
-        const url = new URL("/login", window.location.origin);
-        url.searchParams.set("returnTo", currentUrl());
-        window.location.href = url.href;
+        navigate(`/login?returnTo=${encodeURIComponent(currentPath())}`);
       },
     }),
-    [data, error, isPending, queryClient],
+    [data, error, isPending, navigate, queryClient],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

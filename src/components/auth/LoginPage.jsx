@@ -1,19 +1,21 @@
 import { Lock, Mail } from "lucide-react";
 import { useState } from "react";
-import { Link, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthError, AuthLink, SubmitButton } from "@/components/auth/parts";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { safeReturnTo } from "@/lib/authReturnTo";
 import { loginWithMfa } from "@/lib/authMfaFlow";
+import { getSupabaseRedirectUrl } from "@/lib/supabaseRedirect";
 
 // The /login page. ?returnTo= (or the platform's ?from_url=) is where the visitor
 // goes after signing in — the login gate and the MCP consent page send people here with it.
 export function LoginPage() {
-  const returnTo = safeReturnTo();
-  const search = useSearch({ strict: false });
-  const adminPortal = String(search?.returnTo ?? returnTo).includes("/admin");
+  const [searchParams] = useSearchParams();
+  const returnTo = safeReturnTo(searchParams.toString());
+  const adminPortal = String(searchParams.get("returnTo") || returnTo).includes("/admin");
+  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -27,11 +29,10 @@ export function LoginPage() {
       const result = await loginWithMfa(email.trim(), password);
       if (!result) throw new Error("Unable to create a Supabase session.");
       if (result.access_token) {
-        window.location.href = returnTo;
+        navigate(returnTo, { replace: true });
       } else {
-        const url = new URL("/mfa", window.location.origin);
-        url.searchParams.set("returnTo", returnTo);
-        window.location.href = url.href;
+        const destination = `/mfa?returnTo=${encodeURIComponent(returnTo)}`;
+        window.location.assign(getSupabaseRedirectUrl(destination));
       }
     } catch (signInError) {
       setError(signInError.message || "Invalid email or password");

@@ -1,17 +1,13 @@
 import { useEffect, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
 import { Eye, EyeOff, Link2, Plus, Trash2, Upload, Video } from "lucide-react";
 import { toast } from "sonner";
 import PageTitle from "@/components/shell/PageTitle";
 import EmptyState from "@/components/shell/EmptyState";
 import Drawer from "@/components/admin/Drawer";
-import { supabaseData } from "@/api/base44Client";
+import { supabaseData } from "@/api/supabaseClient";
 import { youtubeId, youtubeThumb } from "@/lib/media";
 
-export const Route = createFileRoute("/admin/media")({
-  head: () => ({ meta: [{ title: "Media admin — Rise-Up Bible Church" }] }),
-  component: AdminMedia,
-});
+export default AdminMedia;
 
 const BLANK = {
   title: "",

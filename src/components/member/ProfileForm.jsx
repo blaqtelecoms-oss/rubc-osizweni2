@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Save } from "lucide-react";
 import { toast } from "sonner";
 import FormField from "@/components/member/FormField";
-import { saveMyProfile } from "@/lib/server-fns";
+import { saveMyProfile } from "@/lib/appData";
 import { PROVINCES, SERVING_ROLE_OPTIONS } from "@/lib/memberProfile";
 
 // The member's own details: name, contact, address and serving role.
@@ -34,7 +34,7 @@ export default function ProfileForm({ profile, user, onSaved, submitLabel = "Sav
     }
     setBusy(true);
     try {
-      await saveMyProfile({ data: form });
+      await saveMyProfile(form);
       await queryClient.invalidateQueries({ queryKey: ["member-profile"] });
       toast("Profile saved");
       onSaved?.();

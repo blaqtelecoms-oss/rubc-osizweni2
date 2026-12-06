@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import {Link, useNavigate} from "react-router-dom";
 import { BellRing, BookOpen, CalendarDays, NotebookPen } from "lucide-react";
 import EmptyState from "@/components/shell/EmptyState";
 import SectionHead from "@/components/shell/SectionHead";
@@ -13,10 +13,7 @@ import { useList } from "@/lib/useList";
 import { greeting, isWeekly, nextOccurrence } from "@/lib/format";
 import { dailyVerseFor, verseLocation } from "@/lib/dailyVerse";
 
-export const Route = createFileRoute("/_authed/home")({
-  head: () => ({ meta: [{ title: "Home — Rise-Up Bible Church" }] }),
-  component: MemberHome
-});
+export default MemberHome;
 
 function MemberHome() {
   const { user } = useAuth();
@@ -78,12 +75,8 @@ function MemberHome() {
   const openVerseFor = useCallback(
     (target) => {
       const location = verseLocation(target);
-      navigate({
-        to: "/bible",
-        search: location ?
-        { book: location.book, chapter: location.chapter, verse: location.verse } :
-        { book: "PSA", chapter: 119 }
-      });
+      const search = new URLSearchParams(location || { book: "PSA", chapter: 119 });
+      navigate(`/bible?${search}`);
     },
     [navigate]
   );
@@ -142,7 +135,7 @@ function MemberHome() {
         lines: lines.slice(0, 4),
         meta: lines.length ? null : "No gatherings on the calendar yet",
         image_url: eventsRow?.image_url,
-        cta: { label: "All events", onClick: () => navigate({ to: "/events" }) }
+        cta: { label: "All events", onClick: () => navigate("/events") }
       });
     }
 
@@ -210,8 +203,7 @@ function MemberHome() {
           {results.books.map((b) =>
         <Link
           key={b.id}
-          to="/library/$itemId"
-          params={{ itemId: b.id }}
+          to={`/library/${b.id}`}
           className="flex items-center gap-2 text-[12px] text-cream no-underline hover:text-gold">
           
               <BookOpen className="h-3.5 w-3.5" aria-hidden="true" /> {b.title}

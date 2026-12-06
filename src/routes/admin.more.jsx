@@ -1,14 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
 import { BarChart3, Bell, GalleryVerticalEnd, Video } from "lucide-react";
 import PageTitle from "@/components/shell/PageTitle";
 import IndexRow from "@/components/shell/IndexRow";
 import SignOutRow from "@/components/shell/SignOutRow";
 import { useAuth } from "@/lib/AuthContext";
 
-export const Route = createFileRoute("/admin/more")({
-  head: () => ({ meta: [{ title: "More — Rise-Up Bible Church" }] }),
-  component: AdminMore,
-});
+export default AdminMore;
 
 const GROUPS = [
   {

@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GoogleIcon } from "./GoogleIcon";
@@ -65,8 +65,11 @@ export function OrDivider() {
 
 // A link between auth screens that carries the way back (?returnTo=) along.
 export function AuthLink({ to, returnTo, className = "font-medium text-primary hover:underline", children }) {
+  const params = new URLSearchParams(returnToSearch(returnTo));
+  const query = params.toString();
+  const destination = query ? `${to}?${query}` : to;
   return (
-    <Link to={to} search={returnToSearch(returnTo)} className={className}>
+    <Link to={destination} className={className}>
       {children}
     </Link>
   );

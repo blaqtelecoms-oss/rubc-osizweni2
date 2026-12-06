@@ -1,19 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
 import { BarChart3, Download, Plus } from "lucide-react";
 import { toast } from "sonner";
 import PageTitle from "@/components/shell/PageTitle";
 import EmptyState from "@/components/shell/EmptyState";
 import StatTile from "@/components/admin/StatTile";
 import Drawer from "@/components/admin/Drawer";
-import { supabaseData } from "@/api/base44Client";
+import { supabaseData } from "@/api/supabaseClient";
 import { csvDownload, fmtDate, R } from "@/lib/format";
 import { useList } from "@/lib/useList";
 
-export const Route = createFileRoute("/admin/finance")({
-  head: () => ({ meta: [{ title: "Finance — Rise-Up Bible Church" }] }),
-  component: AdminFinance
-});
+export default AdminFinance;
 
 const today = () => new Date().toISOString().slice(0, 10);
 

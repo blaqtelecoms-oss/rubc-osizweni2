@@ -1,8 +1,6 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { Navigate } from "react-router-dom";
 
 // The Study Bible is now the main Bible page; keep old links working.
-export const Route = createFileRoute("/_authed/library/study-bible")({
-  beforeLoad: () => {
-    throw redirect({ to: "/bible", replace: true });
-  },
-});
+export default function StudyBibleRedirect() {
+  return <Navigate to="/bible" replace />;
+}

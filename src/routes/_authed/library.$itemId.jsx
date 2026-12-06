@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import {Link} from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { ArrowLeft, Bookmark, BookOpen, Download, FileText } from "lucide-react";
 import { toast } from "sonner";
 import EmptyState from "@/components/shell/EmptyState";
@@ -7,12 +8,10 @@ import BookCover from "@/components/library/BookCover";
 import { supabase } from "@/lib/supabase";
 import { getReadingProgress, saveReadingProgress } from "@/lib/readingProgress";
 
-export const Route = createFileRoute("/_authed/library/$itemId")({
-  component: LibraryReader,
-});
+export default LibraryReader;
 
 function LibraryReader() {
-  const { itemId } = Route.useParams();
+  const { itemId } = useParams();
   const [item, setItem] = useState(null);
   const [state, setState] = useState("loading");
   const [saved, setSaved] = useState(false);

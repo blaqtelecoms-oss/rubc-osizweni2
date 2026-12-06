@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Mic, Square } from "lucide-react";
 import { MAX_RECORDING_SECONDS, useVoiceRecorder } from "@/lib/useVoiceRecorder";
 import Waveform from "@/components/notes/Waveform";
@@ -8,7 +8,7 @@ import { fmtClock } from "@/lib/format";
 export default function RecordStudio() {
   const navigate = useNavigate();
   const { recording, sec, saving, toggle } = useVoiceRecorder({
-    onSaved: (created) => navigate({ to: "/notes/$noteId", params: { noteId: created.id } }),
+    onSaved: (created) => navigate(`/notes/${created.id}`),
   });
 
   const progress = Math.min(1, sec / MAX_RECORDING_SECONDS);
@@ -23,7 +23,7 @@ export default function RecordStudio() {
       <div className="mb-5 flex items-center gap-3">
         <button
           type="button"
-          onClick={() => navigate({ to: "/notes" })}
+          onClick={() => navigate("/notes")}
           className="icon-btn"
           aria-label="Back to notes"
         >

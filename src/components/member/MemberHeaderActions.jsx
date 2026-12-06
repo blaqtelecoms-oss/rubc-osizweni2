@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link } from "react-router-dom";
 import NotificationBell from "@/components/member/NotificationBell";
 import UserAvatar from "@/components/member/UserAvatar";
 import { useAuth } from "@/lib/AuthContext";

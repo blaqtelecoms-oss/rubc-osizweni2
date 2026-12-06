@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   BookOpen,
   ChevronLeft,
@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import EmptyState from "@/components/shell/EmptyState";
-import { supabaseData } from "@/api/base44Client";
+import { supabaseData } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
 import { useList } from "@/lib/useList";
 import {
@@ -25,22 +25,19 @@ import {
 } from "@/lib/bible";
 import { DEFAULT_COMMENTARY, fetchCommentaries, fetchCommentaryNotes } from "@/lib/studyBible";
 
-export const Route = createFileRoute("/_authed/bible")({
-  validateSearch: (search) => ({
-    book: typeof search.book === "string" ? search.book : undefined,
-    chapter: search.chapter ? Number(search.chapter) : undefined,
-    verse: search.verse ? Number(search.verse) : undefined,
-  }),
-  head: () => ({ meta: [{ title: "Study Bible — Rise-Up Bible Church" }] }),
-  component: BiblePage,
-});
+export default BiblePage;
 
 const RATES = [0.8, 1, 1.25];
 const COMMENTARY_PREF = "rubc.bible.commentary";
 
 function BiblePage() {
-  const search = Route.useSearch();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const search = {
+    book: searchParams.get("book") || undefined,
+    chapter: searchParams.has("chapter") ? Number(searchParams.get("chapter")) : undefined,
+    verse: searchParams.has("verse") ? Number(searchParams.get("verse")) : undefined,
+  };
   const { user } = useAuth();
 
   const book = search.book || DEFAULT_PASSAGE.book;
@@ -194,7 +191,7 @@ function BiblePage() {
         if (last) {
           const parsed = JSON.parse(last);
           if (parsed?.book) {
-            navigate({ to: "/bible", search: parsed, replace: true });
+            navigate(`/bible?${new URLSearchParams(parsed)}`, { replace: true });
             return;
           }
         }
@@ -372,7 +369,7 @@ function BiblePage() {
 
   const goToChapter = (nextBook, nextChapter) => {
     stopSpeaking();
-    navigate({ to: "/bible", search: { book: nextBook, chapter: nextChapter } });
+    navigate(`/bible?${new URLSearchParams({ book: nextBook, chapter: nextChapter })}`);
   };
 
   const toggleHighlight = async (verseNumber) => {

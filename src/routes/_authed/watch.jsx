@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
 import { PlayCircle, Video } from "lucide-react";
 import PageTitle from "@/components/shell/PageTitle";
 import EmptyState from "@/components/shell/EmptyState";
@@ -7,10 +6,7 @@ import { Image } from "@/components/ui/image";
 import { useList } from "@/lib/useList";
 import { durationLabel, youtubeId, youtubeThumb } from "@/lib/media";
 
-export const Route = createFileRoute("/_authed/watch")({
-  head: () => ({ meta: [{ title: "Watch — Rise-Up Bible Church" }] }),
-  component: WatchPage,
-});
+export default WatchPage;
 
 function WatchPage() {
   const media = useList("MediaItem", { published: true }, { sort: "-created_date", realtime: true });

@@ -1,28 +1,16 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import {Link, useNavigate} from "react-router-dom";
 import { ArrowRight, Lock, Mail, ShieldCheck } from "lucide-react";
 import { Backdrop } from "@/components/brand/Backdrop";
 import Logo from "@/components/brand/Logo";
 import { useAuth } from "@/lib/AuthContext";
 import { loginWithMfa } from "@/lib/authMfaFlow";
 
-const SERVICE_PHOTO = "/brand/welcome-service.jpg";
+const SERVICE_PHOTO = "./brand/welcome-service.jpg";
 
 const VALUES = ["Unity", "Respect", "Excellence", "Integrity", "Reading the Bible"];
 
-export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: "Rise-Up Bible Church — Members sign in" },
-      {
-        name: "description",
-        content:
-          "Rise-Up Bible Church, Osizweni — raising the Lord's Army for the end-time harvest. Sign in for the Word, sermons, notes, events and giving.",
-      },
-    ],
-  }),
-  component: WelcomePage,
-});
+export default WelcomePage;
 
 function WelcomePage() {
   const navigate = useNavigate();
@@ -35,7 +23,7 @@ function WelcomePage() {
   // Signed-in members go straight to their portal.
   useEffect(() => {
     if (isLoadingAuth || !isAuthenticated) return;
-    navigate({ to: "/home", replace: true });
+    navigate("/home", { replace: true });
   }, [isAuthenticated, isLoadingAuth, navigate]);
 
   async function submit(e) {
@@ -45,10 +33,10 @@ function WelcomePage() {
     try {
       const result = await loginWithMfa(email.trim(), password);
       if (result?.access_token) {
-        window.location.href = "/home";
+        navigate("/home", { replace: true });
         return;
       }
-      window.location.href = `/mfa?returnTo=${encodeURIComponent("/home")}`;
+      navigate(`/mfa?returnTo=${encodeURIComponent("/home")}`, { replace: true });
     } catch (signInError) {
       setError(signInError?.message || "Invalid email or password");
       setBusy(false);

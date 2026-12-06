@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { getSupabaseRedirectUrl, navigateToRoute } from "@/lib/supabaseRedirect";
 
 const MANAGEMENT_TOKEN = "supabase_mfa_management";
 
@@ -66,9 +67,8 @@ export async function loginWithMfa(email, password) {
 }
 
 export async function continueMfa(_result, returnTo) {
-  const destination = new URL("/mfa", window.location.origin);
-  destination.searchParams.set("returnTo", returnTo || "/");
-  window.location.assign(destination.href);
+  const destination = `/mfa?returnTo=${encodeURIComponent(returnTo || "/")}`;
+  window.location.assign(getSupabaseRedirectUrl(destination));
 }
 
 /** One factor-management flow backed by Supabase Auth MFA. */
@@ -197,7 +197,9 @@ export function mfaSession(challenge = {}) {
 
 /** The Supabase client stores the PKCE callback session; resume any required AAL2 step. */
 export async function resumeMfa() {
-  const manage = new URLSearchParams(window.location.search).get("manage") === "1";
+  const hashRoute = window.location.hash.slice(1);
+  const routeSearch = hashRoute.includes("?") ? hashRoute.slice(hashRoute.indexOf("?") + 1) : "";
+  const manage = new URLSearchParams(routeSearch).get("manage") === "1";
   const state = await signedInMfaState(manage);
   if (!manage || !state?.access_token) return state;
 
@@ -241,17 +243,16 @@ export async function loadSignInOptions() {
 export async function signInWithProvider(provider, returnTo, { manage = false } = {}) {
   if (provider === "sso") throw new Error("Enterprise SSO is not configured in Supabase.");
   const providers = { microsoft: "azure" };
-  const redirectTo = new URL("/mfa", window.location.origin);
-  redirectTo.searchParams.set("returnTo", returnTo || "/");
-  if (manage) redirectTo.searchParams.set("manage", "1");
+  const params = new URLSearchParams({ returnTo: returnTo || "/" });
+  if (manage) params.set("manage", "1");
 
   const { error } = await supabase.auth.signInWithOAuth({
     provider: providers[provider] || provider,
-    options: { redirectTo: redirectTo.href },
+    options: { redirectTo: getSupabaseRedirectUrl(`/mfa?${params}`) },
   });
   throwIfError(error);
 }
 
 export function finishSignIn(_accessToken, returnTo) {
-  window.location.href = returnTo || "/";
+  navigateToRoute(returnTo || "/", true);
 }

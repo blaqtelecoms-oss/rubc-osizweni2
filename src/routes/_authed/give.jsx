@@ -1,16 +1,13 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import {Link} from "react-router-dom";
 import { Heart, Info, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import PageTitle from "@/components/shell/PageTitle";
 import { useList } from "@/lib/useList";
 import { R } from "@/lib/format";
-import { recordDonation } from "@/lib/server-fns";
+import { recordDonation } from "@/lib/appData";
 
-export const Route = createFileRoute("/_authed/give")({
-  head: () => ({ meta: [{ title: "Give — Rise-Up Bible Church" }] }),
-  component: GivePage
-});
+export default GivePage;
 
 const PRESETS = [100, 200, 500, 1000];
 const FALLBACK_FUNDS = ["Tithe", "Offering", "Building Fund", "Missions"];
@@ -39,9 +36,7 @@ function GivePage() {
     }
     setBusy(true);
     try {
-      const result = await recordDonation({
-        data: { amountCents, fund, method }
-      });
+      const result = await recordDonation({ amountCents, fund, method });
       toast(`Thank you for giving ${R(result.amountCents / 100)}`, {
         description: `${result.fund} · a receipt is on its way to your inbox.`
       });

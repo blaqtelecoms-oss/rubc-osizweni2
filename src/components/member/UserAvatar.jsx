@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabaseData } from "@/api/base44Client";
+import { supabaseData } from "@/api/supabaseClient";
 import { Image } from "@/components/ui/image";
 import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";

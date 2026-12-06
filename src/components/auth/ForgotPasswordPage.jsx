@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { safeReturnTo } from "@/lib/authReturnTo";
+import { getSupabaseRedirectUrl } from "@/lib/supabaseRedirect";
 
 // The /forgot-password page. Always ends in the generic "if an account exists"
 // message: the API does not reveal whether the email is registered, and neither should the UI.
@@ -20,7 +21,7 @@ export function ForgotPasswordPage() {
     setBusy(true);
     try {
       await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`,
+        redirectTo: getSupabaseRedirectUrl("/reset-password"),
       });
     } catch {
       // Same outcome either way.

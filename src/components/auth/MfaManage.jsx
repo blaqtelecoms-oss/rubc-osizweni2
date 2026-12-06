@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { navigateToRoute } from "@/lib/supabaseRedirect";
 import { Loader2, Smartphone, MessageSquare } from "lucide-react";
 import { MfaMethodSetup } from "@/components/auth/MfaMethodSetup";
 import { CodeField, MfaHeader, MfaNotice, ResendLine, useCooldown } from "@/components/auth/MfaParts";
@@ -67,7 +68,7 @@ export function MfaManage({ session, returnTo }) {
               </div>
             );
           })}
-          <Button className="w-full h-12 font-medium" onClick={() => { window.location.href = returnTo; }}>
+          <Button className="w-full h-12 font-medium" onClick={() => navigateToRoute(returnTo, true)}>
             Done
           </Button>
         </div>

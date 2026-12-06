@@ -1,19 +1,14 @@
 import { useEffect } from "react";
-import { createFileRoute, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
-import { AuthGateError, requireSignedIn } from "@/components/auth/AuthGate";
+import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import AppShell from "@/components/shell/AppShell";
 import { useAuth } from "@/lib/AuthContext";
 import { useMemberProfile } from "@/lib/memberProfile";
+import { currentPath } from "@/lib/authReturnTo";
 
-export const Route = createFileRoute("/_authed")({
-  ssr: false,
-  beforeLoad: requireSignedIn,
-  errorComponent: AuthGateError,
-  component: AuthedLayout,
-});
+export default AuthedLayout;
 
 function AuthedLayout() {
-  const { user } = useAuth();
+  const { user, isLoadingAuth, authError } = useAuth();
   const { profile, loading } = useMemberProfile();
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -21,12 +16,21 @@ function AuthedLayout() {
 
   // New members finish their profile once after signing up; nothing else opens until they do.
   useEffect(() => {
-    if (loading || !user) return;
+    if (loading || !user || authError) return;
     const complete = !!profile?.onboarding_complete;
-    if (!complete && !onOnboarding) navigate({ to: "/onboarding", replace: true });
-    else if (complete && onOnboarding) navigate({ to: "/home", replace: true });
-  }, [loading, profile, onOnboarding, navigate, user]);
+    if (!complete && !onOnboarding) navigate("/onboarding", { replace: true });
+    else if (complete && onOnboarding) navigate("/home", { replace: true });
+  }, [loading, profile, onOnboarding, navigate, user, authError]);
 
+  if (isLoadingAuth || loading) {
+    return <div className="min-h-[100dvh] bg-[var(--bone)]" aria-label="Checking access" />;
+  }
+  if (authError) {
+    return <div role="alert" className="p-6 text-center">{authError.message}</div>;
+  }
+  if (!user) {
+    return <Navigate to={`/login?returnTo=${encodeURIComponent(currentPath())}`} replace />;
+  }
   return (
     <AppShell>
       <Outlet />

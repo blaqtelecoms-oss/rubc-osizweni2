@@ -1,17 +1,14 @@
 import { useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import {useNavigate} from "react-router-dom";
 import { Mic, NotebookPen, Plus } from "lucide-react";
 import { toast } from "sonner";
 import PageTitle from "@/components/shell/PageTitle";
 import EmptyState from "@/components/shell/EmptyState";
 import NoteFolders from "@/components/notes/NoteFolders";
-import { supabaseData } from "@/api/base44Client";
+import { supabaseData } from "@/api/supabaseClient";
 import { useList } from "@/lib/useList";
 
-export const Route = createFileRoute("/_authed/notes/")({
-  head: () => ({ meta: [{ title: "Notes — Rise-Up Bible Church" }] }),
-  component: NotesPage,
-});
+export default NotesPage;
 
 const BLANK = { title: "", body: "", passage: "" };
 
@@ -152,7 +149,7 @@ function NotesPage() {
           <div className="glass mb-5 p-5 text-center">
             <button
               type="button"
-              onClick={() => navigate({ to: "/notes/record" })}
+              onClick={() => navigate("/notes/record")}
               className="mx-auto flex h-[84px] w-[84px] items-center justify-center rounded-full bg-gradient-to-br from-[#f3d28a] to-[#a9651c] text-[#241504]"
               aria-label="Open the voice recorder"
             >
@@ -166,7 +163,7 @@ function NotesPage() {
             </p>
             <button
               type="button"
-              onClick={() => navigate({ to: "/notes/record" })}
+              onClick={() => navigate("/notes/record")}
               className="pill-btn mt-4"
             >
               <Plus className="h-4 w-4" aria-hidden="true" /> New voice note
@@ -203,7 +200,7 @@ function NotesPage() {
         ) : (
           <NoteFolders
             notes={visibleNotes}
-            onOpen={(note) => navigate({ to: "/notes/$noteId", params: { noteId: note.id } })}
+            onOpen={(note) => navigate(`/notes/${note.id}`)}
             onEdit={editNote}
             onDelete={deleteNote}
           />

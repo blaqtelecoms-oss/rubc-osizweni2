@@ -1,23 +1,27 @@
 # Supabase
 
 Authentication, application data and file storage use the app's Supabase project.
-The browser uses Supabase Auth sessions and the Supabase client; server functions
-verify the caller's access token and use caller-scoped Supabase clients for
-authentication. Administrative operations use the service-role client only after
-the server handler verifies the user's admin role.
+The static browser app uses Supabase Auth sessions and the caller-scoped Supabase
+client. Database row-level security (RLS) must enforce member ownership and
+administrative permissions for every operation.
 
 Configure these environment variables in the local environment and the current
 app host:
 
 - `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (or
   `VITE_SUPABASE_PUBLISHABLE_KEY`) for browser auth/data access.
-- `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` for
-  server-side Supabase operations. Never expose the service-role key to the browser.
+- `VITE_SUPABASE_AUTH_REDIRECT_URL` for native builds that use a custom/deep-link
+  callback. This is a public redirect URI, not a credential.
+- `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` only when running the trusted
+  repository import scripts. Never expose these to the browser.
 
 Supabase Auth handles password sign-in, Google OAuth, password recovery, TOTP
-authenticator factors and optional phone factors. Add the deployed `/mfa` URL to
-Supabase Auth's allowed redirect URLs, configure Google in the Supabase Auth
-provider settings, and configure an SMS provider before enabling phone MFA.
+authenticator factors and optional phone factors. For web, add the app's
+`/#/mfa` and `/#/reset-password` callback URLs to Supabase Auth's allowed
+redirect URLs. For a native build, set `VITE_SUPABASE_AUTH_REDIRECT_URL` to the
+registered deep-link callback base URL and add the resulting callback URLs to
+the allow list. Configure Google in the Supabase Auth provider settings, and
+configure an SMS provider before enabling phone MFA.
 Remembered-device bypass is not supported by this Supabase MFA flow.
 
 - `migrations/20261205120000_ccel_library.sql` creates `ccel_library_books` and

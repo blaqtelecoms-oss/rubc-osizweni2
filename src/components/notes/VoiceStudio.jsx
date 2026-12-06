@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import PlayerPill from "@/components/notes/PlayerPill";
 import VoiceTimeline from "@/components/notes/VoiceTimeline";
-import { supabaseData } from "@/api/base44Client";
+import { supabaseData } from "@/api/supabaseClient";
 import { fmtClock } from "@/lib/format";
 
 // Playback only: the recording, its timeline and the player.
@@ -68,7 +68,7 @@ export default function VoiceStudio({ note }) {
       <div className="mb-4 flex items-center gap-3">
         <button
           type="button"
-          onClick={() => navigate({ to: "/notes" })}
+          onClick={() => navigate("/notes")}
           className="icon-btn"
           aria-label="Back to notes"
         >

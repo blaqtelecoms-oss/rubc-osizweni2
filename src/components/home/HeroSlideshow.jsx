@@ -3,7 +3,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { Image } from "@/components/ui/image";
 
 const DEFAULT_IMAGE =
-  "https://media.base44.com/images/public/6af457b18b97f5ec0e39c834/2336897f5_generated_image.png";
+  "./brand/welcome-service.jpg";
 
 // Editorial photography for slides the office has not given its own image yet.
 const FALLBACK_IMAGES = {

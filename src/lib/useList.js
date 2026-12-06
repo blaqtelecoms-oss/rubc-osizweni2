@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { supabaseData } from "@/api/base44Client";
+import { supabaseData } from "@/api/supabaseClient";
 
 // Loads one page of an entity list, with loading/error state and optional live updates.
 export function useList(entityName, query = {}, options = {}) {
