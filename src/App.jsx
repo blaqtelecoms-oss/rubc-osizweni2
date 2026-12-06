@@ -30,7 +30,6 @@ import AdminMembers from "@/routes/admin.members";
 import AdminMore from "@/routes/admin.more";
 import AdminNotifications from "@/routes/admin.notifications";
 import ForgotPasswordPage from "@/routes/forgot-password";
-import LoginPage from "@/routes/login";
 import MfaPage from "@/routes/mfa";
 import RegisterPage from "@/routes/register";
 import ResetPasswordPage from "@/routes/reset-password";
@@ -44,7 +43,7 @@ function RootProviders() {
     <AuthProvider>
       <Routes>
         <Route path="/" element={<WelcomePage />} />
-        <Route path="/login" element={<LoginPage />} />
+        <Route path="/login" element={<WelcomePage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />

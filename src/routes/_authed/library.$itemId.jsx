@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import {Link} from "react-router-dom";
 import { useParams } from "react-router-dom";
-import { ArrowLeft, Bookmark, BookOpen, Download, FileText } from "lucide-react";
+import { ArrowLeft, Bookmark, BookOpen, Download } from "lucide-react";
 import { toast } from "sonner";
 import EmptyState from "@/components/shell/EmptyState";
 import BookCover from "@/components/library/BookCover";
+import ResourceViewer from "@/components/library/ResourceViewer";
 import { supabase } from "@/lib/supabase";
 import { getReadingProgress, saveReadingProgress } from "@/lib/readingProgress";
 
@@ -95,8 +96,6 @@ function LibraryReader() {
     );
   }
 
-  const isPdf = item.file_url && /\.pdf($|\?)/i.test(item.file_url);
-
   return (
     <div>
       <div className="mb-4 flex items-center gap-3">
@@ -148,34 +147,11 @@ function LibraryReader() {
             </a>
           ) : null}
         </div>
-        {isPdf ? (
-          <iframe
-            title={`${item.title} reader`}
-            src={item.file_url}
-            className="h-[70vh] w-full rounded-[16px] border border-[rgba(143,91,23,0.18)]"
-          />
-        ) : (
-          <>
-            <p className="font-serifd text-[18px] leading-[1.75] text-cocoa">
-              {item.description || "No description was added for this title."}
-            </p>
-            {item.file_url ? (
-              <a
-                href={item.file_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#15100b] px-5 py-3 text-[12px] font-semibold text-[#f6eddf] no-underline"
-              >
-                <FileText className="h-4 w-4" aria-hidden="true" /> Open the file
-              </a>
-            ) : (
-              <p className="mt-6 rounded-[14px] border border-dashed border-[rgba(143,91,23,0.28)] px-4 py-3 text-[12px] text-[#7d6c56]">
-                No file has been attached to this title yet — the church office can upload the PDF
-                in the Library admin.
-              </p>
-            )}
-          </>
-        )}
+        <ResourceViewer
+          url={item.file_url}
+          title={item.title}
+          description={item.description}
+        />
       </div>
     </div>
   );

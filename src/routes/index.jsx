@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import {Link, useNavigate} from "react-router-dom";
+import {Link, useNavigate, useSearchParams} from "react-router-dom";
 import { ArrowRight, Lock, Mail, ShieldCheck } from "lucide-react";
 import { Backdrop } from "@/components/brand/Backdrop";
 import Logo from "@/components/brand/Logo";
 import { useAuth } from "@/lib/AuthContext";
 import { loginWithMfa } from "@/lib/authMfaFlow";
+import { safeReturnTo } from "@/lib/authReturnTo";
 
 const SERVICE_PHOTO = "./brand/welcome-service.jpg";
 
@@ -14,17 +15,23 @@ export default WelcomePage;
 
 function WelcomePage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { isAuthenticated, isLoadingAuth } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // Signed-in members go straight to their portal.
+  // One sign-in page serves members and the office: gates send people here with
+  // ?returnTo=, and everyone else lands in the member portal.
+  const returnTo = safeReturnTo(searchParams.toString());
+  const destination = returnTo === "/" ? "/home" : returnTo;
+
+  // Signed-in members go straight to their destination.
   useEffect(() => {
     if (isLoadingAuth || !isAuthenticated) return;
-    navigate("/home", { replace: true });
-  }, [isAuthenticated, isLoadingAuth, navigate]);
+    navigate(destination, { replace: true });
+  }, [isAuthenticated, isLoadingAuth, navigate, destination]);
 
   async function submit(e) {
     e.preventDefault();
@@ -33,10 +40,10 @@ function WelcomePage() {
     try {
       const result = await loginWithMfa(email.trim(), password);
       if (result?.access_token) {
-        navigate("/home", { replace: true });
+        navigate(destination, { replace: true });
         return;
       }
-      navigate(`/mfa?returnTo=${encodeURIComponent("/home")}`, { replace: true });
+      navigate(`/mfa?returnTo=${encodeURIComponent(destination)}`, { replace: true });
     } catch (signInError) {
       setError(signInError?.message || "Invalid email or password");
       setBusy(false);
