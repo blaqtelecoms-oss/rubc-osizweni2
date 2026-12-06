@@ -68,7 +68,7 @@ export default function HeroSlideshow({ slides }) {
 
   return (
     <section
-      className="hero-cine -mx-5 mt-5 md:-mx-8 md:rounded-[32px] lg:-mx-12"
+      className="hero-cine -mx-5 mt-5 md:-mx-8 md:rounded-[32px] lg:-mx-12 lg:mt-8"
       aria-roledescription="carousel"
       aria-label="Church highlights"
       onMouseEnter={() => setPaused(true)}
@@ -93,7 +93,7 @@ export default function HeroSlideshow({ slides }) {
         <div className="hero-cine-scrim" />
       </div>
 
-      <div className="relative z-10 flex min-h-[520px] flex-col justify-between px-5 pb-5 pt-7 sm:px-7 md:min-h-[430px] md:px-8 lg:min-h-[480px] lg:px-10 lg:pb-7 lg:pt-9">
+      <div className="relative z-10 flex min-h-[520px] flex-col justify-between px-5 pb-5 pt-7 sm:px-7 md:min-h-[430px] md:px-8 lg:min-h-[420px] lg:px-10 lg:pb-7 lg:pt-9">
         <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between md:gap-6">
           <div
             key={active.id}
